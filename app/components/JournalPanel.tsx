@@ -13,6 +13,7 @@ import type { JournalTag, SessionSummary } from "../types";
 import { Button } from "./ui/button";
 import { formatBytes, formatClockMs } from "../lib/format";
 import { getTagSessionCounts, tagPillStyle } from "../journal/tags";
+import { sessionSizeBytes } from "../journal/size";
 import { JournalTagPicker } from "./JournalTagPicker";
 import { JournalTagManager } from "./JournalTagManager";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -219,7 +220,7 @@ export function JournalPanel({
                     session={session}
                     tags={tags}
                     active={session.id === activeSessionId}
-                    audioSizeBytes={session.audioSizeBytes}
+                    sizeBytes={sessionSizeBytes(session)}
                     onLoad={() => onLoad(session.id)}
                     onRename={(name) => onRename(session.id, name)}
                     onTagChange={(tagIds) => onTagChange(session.id, tagIds)}
@@ -241,7 +242,7 @@ function JournalRow({
   session,
   tags,
   active,
-  audioSizeBytes,
+  sizeBytes,
   onLoad,
   onRename,
   onTagChange,
@@ -252,7 +253,7 @@ function JournalRow({
   session: SessionSummary;
   tags: JournalTag[];
   active: boolean;
-  audioSizeBytes: number;
+  sizeBytes: number;
   onLoad: () => void;
   onRename: (name: string) => void;
   onTagChange: (tagIds: string[]) => void;
@@ -302,7 +303,7 @@ function JournalRow({
             {session.name}
           </button>
           <p className="mt-0.5 truncate text-xs text-slate-500">
-            {dateLabel} · {formatClockMs(session.durationMs)} · {formatBytes(audioSizeBytes)}
+            {dateLabel} · {formatClockMs(session.durationMs)} · {formatBytes(sizeBytes)}
           </p>
           {sessionTags.length > 0 && (
             <div className="mt-1 flex gap-1 overflow-x-auto pb-0.5">

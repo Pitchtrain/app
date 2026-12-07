@@ -1,10 +1,8 @@
 import type { SessionSummary } from "~/types";
+import { sessionSizeBytes } from "./size";
 
 /** About 100 MB: what an iPhone can zip and share without the page being killed (ADR 0002). */
 export const PART_MAX_BYTES = 100 * 1024 * 1024;
-
-// A Pitch trace CSV row with unrounded times and confidences is about this long.
-const CSV_ROW_BYTES = 100;
 
 export type JournalPart = {
   sessionIds: string[];
@@ -12,11 +10,6 @@ export type JournalPart = {
   lastCreatedAt: number;
   sizeBytes: number;
 };
-
-/** Estimated size of a Session inside an export ZIP: its Recording plus its Pitch trace CSV. */
-function exportSizeBytes(session: SessionSummary): number {
-  return session.audioSizeBytes + session.sampleCount * CSV_ROW_BYTES;
-}
 
 /** Groups Sessions oldest first into Parts; only a single oversized Session exceeds maxBytes. */
 export function planJournalParts(
@@ -28,7 +21,7 @@ export function planJournalParts(
   for (const session of [...sessions].sort(
     (a, b) => a.createdAt - b.createdAt,
   )) {
-    const size = exportSizeBytes(session);
+    const size = sessionSizeBytes(session);
     if (!current || current.sizeBytes + size > maxBytes) {
       current = {
         sessionIds: [],

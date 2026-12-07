@@ -32,6 +32,7 @@ import type {FeatureToggles} from "~/featureToggles";
 import {PracticeSetsPanel} from "./PracticeSetsDrawer";
 import {ReadingOptionsPanel} from "./ReadingOptionsDrawer";
 import {ReadingFeedbackControls} from "./ReadingFeedbackControls";
+import {journalSizeBytes} from "~/journal/size";
 
 export type DesktopPanel = "range" | "sets" | "journal" | "reading" | "settings" | null;
 
@@ -197,7 +198,7 @@ export function DesktopSidebar({
                             tags={journalTags}
                             activeSessionId={activeSessionId}
                             activeTagId={activeJournalTagId}
-                            totalStorageBytes={journalSessions.reduce((sum, session) => sum + session.audioSizeBytes, 0)}
+                            totalStorageBytes={journalSizeBytes(journalSessions)}
                             onLoad={onLoadSession}
                             onRename={onRenameSession}
                             onTagChange={onSessionTagChange}

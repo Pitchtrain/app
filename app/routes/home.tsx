@@ -27,6 +27,7 @@ import { usePracticeState } from "~/features/home/hooks/usePracticeState";
 import { useReadingState } from "~/features/home/hooks/useReadingState";
 import { usePitchRecording } from "~/features/home/hooks/usePitchRecording";
 import { useJournalLibrary } from "~/features/home/hooks/useJournalLibrary";
+import { journalSizeBytes } from "~/journal/size";
 import { useFeatureToggles } from "~/features/home/hooks/useFeatureToggles";
 import { usePitchDisplayModel } from "~/features/home/hooks/usePitchDisplayModel";
 import { useReadingFeedback } from "~/features/home/hooks/useReadingFeedback";
@@ -149,10 +150,7 @@ export default function Home() {
     feedback: reading.readingSettings.feedback,
     active: isReadingMode || isSentenceFeedbackActive,
   });
-  const totalStorageBytes = journal.journalSessions.reduce(
-    (sum, session) => sum + session.audioSizeBytes,
-    0,
-  );
+  const totalStorageBytes = journalSizeBytes(journal.journalSessions);
 
   // A feature switched off while in use falls back to Detail mode / Setup.
   const { setPracticeView } = reading;
