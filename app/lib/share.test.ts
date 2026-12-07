@@ -31,7 +31,7 @@ describe("deliverFile", () => {
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { canShare: () => true, share });
 
-    expect(await deliverFile(blob, "journal.zip")).toBe("shared");
+    expect(await deliverFile(blob, "journal.zip", "ios-safari")).toBe("shared");
     const { files } = share.mock.calls[0][0] as { files: File[] };
     expect(files[0].name).toBe("journal.zip");
     expect(files[0].type).toBe("application/zip");
@@ -46,7 +46,9 @@ describe("deliverFile", () => {
       share: vi.fn().mockRejectedValue(abort),
     });
 
-    expect(await deliverFile(blob, "journal.zip")).toBe("cancelled");
+    expect(await deliverFile(blob, "journal.zip", "ios-safari")).toBe(
+      "cancelled",
+    );
   });
 
   it("reports a share without a fresh tap as blocked", async () => {
@@ -57,14 +59,18 @@ describe("deliverFile", () => {
       share: vi.fn().mockRejectedValue(blocked),
     });
 
-    expect(await deliverFile(blob, "journal.zip")).toBe("blocked");
+    expect(await deliverFile(blob, "journal.zip", "ios-safari")).toBe(
+      "blocked",
+    );
   });
 
   it("downloads and revokes the URL only after a delay when sharing files is not supported", async () => {
     const anchor = stubDocument();
     vi.stubGlobal("navigator", { canShare: () => false, share: vi.fn() });
 
-    expect(await deliverFile(blob, "journal.zip")).toBe("downloaded");
+    expect(await deliverFile(blob, "journal.zip", "ios-safari")).toBe(
+      "downloaded",
+    );
     expect(anchor.download).toBe("journal.zip");
     expect(anchor.click).toHaveBeenCalledOnce();
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
@@ -73,11 +79,35 @@ describe("deliverFile", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:1");
   });
 
+  it("downloads on desktop even when the browser can share the file", async () => {
+    const anchor = stubDocument();
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { canShare: () => true, share });
+
+    expect(await deliverFile(blob, "journal.zip", "desktop-safari")).toBe(
+      "downloaded",
+    );
+    expect(share).not.toHaveBeenCalled();
+    expect(anchor.click).toHaveBeenCalledOnce();
+  });
+
+  it("uses the share sheet on Android", async () => {
+    stubDocument();
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { canShare: () => true, share });
+
+    expect(await deliverFile(blob, "journal.zip", "android-chrome")).toBe(
+      "shared",
+    );
+  });
+
   it("downloads when the browser has no share API", async () => {
     const anchor = stubDocument();
     vi.stubGlobal("navigator", {});
 
-    expect(await deliverFile(blob, "journal.zip")).toBe("downloaded");
+    expect(await deliverFile(blob, "journal.zip", "ios-safari")).toBe(
+      "downloaded",
+    );
     expect(anchor.click).toHaveBeenCalledOnce();
   });
 });
