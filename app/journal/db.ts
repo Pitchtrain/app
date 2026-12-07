@@ -51,9 +51,11 @@ export async function listSessionSummaries(): Promise<SessionSummary[]> {
   });
 }
 
-/** Yields full Sessions oldest first, reading one record at a time. */
-export async function* iterateSessions(): AsyncGenerator<SavedSession> {
-  for (const id of await listSessionIds()) {
+/** Yields full Sessions (all oldest first, or the given ids in order), reading one record at a time. */
+export async function* iterateSessions(
+  ids?: string[],
+): AsyncGenerator<SavedSession> {
+  for (const id of ids ?? (await listSessionIds())) {
     const session = await getSession(id);
     if (session) yield session;
   }

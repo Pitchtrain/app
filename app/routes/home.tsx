@@ -430,6 +430,9 @@ export default function Home() {
         canExportJournal={journal.canExportJournal}
         saveDialogSession={journal.saveDialogSession}
         onSaveDialogClose={() => journal.setSaveDialogSession(null)}
+        exportParts={journal.exportParts}
+        onExportPartsClose={journal.closeExportParts}
+        onExportPart={journal.handleExportPart}
         practiceActiveSheetOpen={
           featureToggles.prompts && practice.practiceActiveSheetOpen
         }

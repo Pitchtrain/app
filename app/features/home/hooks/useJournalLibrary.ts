@@ -18,8 +18,6 @@ import {
   saveLibraryFilters,
 } from "~/readingLibraryFilters";
 import {
-  bulkPut,
-  bulkPutTags,
   clearSessions,
   deleteSession,
   deleteTag,
@@ -33,14 +31,17 @@ import {
   updateSessionMetadata,
 } from "~/journal/db";
 import { loadJournal } from "~/journal/load";
+import { saveImportedJournal } from "~/journal/import";
+import { planJournalParts, type JournalPart } from "~/journal/parts";
 import {
   exportJournal,
   extensionForMimeType,
   importJournal,
+  UnsupportedJournalVersionError,
 } from "~/journal/zip";
+import { deliverFile } from "~/lib/share";
 import {
   createJournalTag,
-  mergeImportedTags,
   READING_SESSION_TAG_COLOR,
   READING_SESSION_TAG_LABEL,
 } from "~/journal/tags";
@@ -77,6 +78,7 @@ export function useJournalLibrary({
   const [activeJournalTagId, setActiveJournalTagId] = useState<string | null>(
     null,
   );
+  const [exportParts, setExportParts] = useState<JournalPart[] | null>(null);
 
   const [journalLoadState, setJournalLoadState] = useState<
     "loading" | "loaded" | "failed"
@@ -294,20 +296,58 @@ export function useJournalLibrary({
         toast.error(t("journal.sessionNotFound"));
         return;
       }
-      downloadSession(fetched);
+      const safeName =
+        fetched.name.replace(/[^a-z0-9\-_.]+/gi, "_") || "session";
+      const extension = extensionForMimeType(fetched.audioMimeType);
+      await deliver(
+        new Blob([fetched.audioBlob], { type: fetched.audioMimeType }),
+        `${safeName}.${extension}`,
+      );
     } catch (error) {
       console.error(error);
       toast.error(t("journal.couldNotLoadSession"));
     }
   }
 
+  /** Shares or downloads a file; offers a Share button if the tap that started it has expired. */
+  async function deliver(blob: Blob, filename: string) {
+    if ((await deliverFile(blob, filename)) === "blocked") {
+      toast(t("journal.fileReady"), {
+        // One id: a newer ready file replaces the older one, so only one Part stays in memory.
+        id: "journal-file-ready",
+        duration: Infinity,
+        action: {
+          label: t("journal.share"),
+          onClick: () => {
+            void deliver(blob, filename).catch((error) => {
+              console.error(error);
+              toast.error(t("journal.couldNotExport"));
+            });
+          },
+        },
+      });
+    }
+  }
+
+  function exportArchives() {
+    return {
+      reading: {
+        ...buildReadingArchive(readingSettings),
+        libraryFilters: loadLibraryFilters(),
+      },
+      practiceSets: buildPracticeArchive(practiceSettings),
+    };
+  }
+
+  /** Exports in one tap, or opens the Parts dialog when the Journal is too large for one file. */
   async function handleExportJournal() {
     if (!journalLoaded) return;
-    const reading = {
-      ...buildReadingArchive(readingSettings),
-      libraryFilters: loadLibraryFilters(),
-    };
-    const practiceSets = buildPracticeArchive(practiceSettings);
+    const parts = planJournalParts(journalSessions);
+    if (parts.length > 1) {
+      setExportParts(parts);
+      return;
+    }
+    const { reading, practiceSets } = exportArchives();
     if (
       journalSessions.length === 0 &&
       reading.texts.length === 0 &&
@@ -321,15 +361,31 @@ export function useJournalLibrary({
         reading,
         practiceSets,
       );
-      const url = URL.createObjectURL(blob);
       const stamp = new Date().toISOString().slice(0, 10);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `pitchtrain-journal-${stamp}.zip`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      URL.revokeObjectURL(url);
+      await deliver(blob, `pitchtrain-journal-${stamp}.zip`);
+    } catch (error) {
+      console.error(error);
+      toast.error(t("journal.couldNotExport"));
+    }
+  }
+
+  /** Builds one Part from storage and hands it to the user; each Part carries the full manifest. */
+  async function handleExportPart(index: number) {
+    if (!exportParts) return;
+    const part = exportParts[index];
+    const { reading, practiceSets } = exportArchives();
+    try {
+      const blob = await exportJournal(
+        iterateSessions(part.sessionIds),
+        journalTags,
+        reading,
+        practiceSets,
+      );
+      const stamp = new Date().toISOString().slice(0, 10);
+      await deliver(
+        blob,
+        `pitchtrain-journal-${stamp}-part-${index + 1}-of-${exportParts.length}.zip`,
+      );
     } catch (error) {
       console.error(error);
       toast.error(t("journal.couldNotExport"));
@@ -370,22 +426,7 @@ export function useJournalLibrary({
         );
       }
 
-      const { tags: mergedTagList, idRemap } = mergeImportedTags(
-        journalTags,
-        imported.tags,
-      );
-      const newTags = mergedTagList.filter(
-        (tag) => !journalTags.some((existing) => existing.id === tag.id),
-      );
-      const remappedSessions = idRemap.size
-        ? imported.sessions.map((session) => ({
-            ...session,
-            tagIds: session.tagIds.map((id) => idRemap.get(id) ?? id),
-          }))
-        : imported.sessions;
-
-      await bulkPutTags(newTags);
-      await bulkPut(remappedSessions);
+      await saveImportedJournal(imported);
       const [mergedSessions, mergedTags] = await Promise.all([
         listSessionSummaries(),
         listTags(),
@@ -397,7 +438,13 @@ export function useJournalLibrary({
       );
     } catch (error) {
       console.error(error);
-      toast.error(t("journal.couldNotImport"));
+      toast.error(
+        t(
+          error instanceof UnsupportedJournalVersionError
+            ? "journal.unsupportedVersion"
+            : "journal.couldNotImport",
+        ),
+      );
     }
   }
 
@@ -450,20 +497,10 @@ export function useJournalLibrary({
     handleDeleteSession,
     handleDownloadSessionById,
     handleExportJournal,
+    exportParts,
+    closeExportParts: () => setExportParts(null),
+    handleExportPart,
     handleImportJournal,
     handleClearAllSessions,
   };
-}
-
-function downloadSession(session: SavedSession) {
-  const extension = extensionForMimeType(session.audioMimeType);
-  const url = URL.createObjectURL(session.audioBlob);
-  const safeName = session.name.replace(/[^a-z0-9\-_.]+/gi, "_") || "session";
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${safeName}.${extension}`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
 }

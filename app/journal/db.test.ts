@@ -6,10 +6,14 @@ import {
   getSession,
   iterateSessions,
   listSessionSummaries,
+  listTags,
   putSession,
+  putTag,
   updateSessionMetadata,
 } from "./db";
 import { exportJournal, importJournal } from "./zip";
+import { saveImportedJournal } from "./import";
+import { planJournalParts } from "./parts";
 
 function sample(timeMs: number): PitchSample {
   return {
@@ -153,5 +157,78 @@ describe("journal export round trip", () => {
         new Uint8Array(await original.audioBlob.arrayBuffer()),
       );
     }
+  });
+});
+
+describe("journal export in Parts", () => {
+  it("iterates only the given Sessions, in the given order", async () => {
+    for (const [id, at] of [
+      ["a", 1],
+      ["b", 2],
+      ["c", 3],
+    ] as const) {
+      await putSession(makeSession(id, at));
+    }
+
+    const ids: string[] = [];
+    for await (const session of iterateSessions(["c", "a"])) {
+      ids.push(session.id);
+    }
+
+    expect(ids).toEqual(["c", "a"]);
+  });
+
+  it("restores every Session and one set of Tags when Parts are imported in any order", async () => {
+    const warmup = { id: "t1", label: "Warmup", color: "#f00", createdAt: 1 };
+    const sessions = ["a", "bb", "ccc", "dddd"].map((id, i) =>
+      makeSession(id, 1000 * (i + 1)),
+    );
+    for (const session of sessions) await putSession(session);
+    await putTag(warmup);
+
+    // Each Recording is 10-40 bytes: a 50-byte Part size gives several Parts.
+    const parts = planJournalParts(await listSessionSummaries(), 50);
+    expect(parts.length).toBeGreaterThan(1);
+    const archives: Blob[] = [];
+    for (const part of parts) {
+      archives.push(
+        await exportJournal(iterateSessions(part.sessionIds), await listTags()),
+      );
+    }
+
+    // Another device whose Journal already has the Tag under another id.
+    vi.stubGlobal("indexedDB", new IDBFactory());
+    await putTag({ ...warmup, id: "local", label: "warmup " });
+
+    for (const archive of archives.reverse()) {
+      await saveImportedJournal(await importJournal(archive));
+    }
+
+    expect(await listTags()).toHaveLength(1);
+    const restored = await listSessionSummaries();
+    expect(restored.map((s) => s.id).sort()).toEqual([
+      "a",
+      "bb",
+      "ccc",
+      "dddd",
+    ]);
+    expect(restored.every((s) => s.tagIds.join() === "local")).toBe(true);
+  });
+
+  it("imports a single Part on its own", async () => {
+    await putSession(makeSession("a", 1));
+    await putSession(makeSession("bb", 2));
+    await putTag({ id: "t1", label: "Warmup", color: "#f00", createdAt: 1 });
+    const [first] = planJournalParts(await listSessionSummaries(), 15);
+    const archive = await exportJournal(
+      iterateSessions(first.sessionIds),
+      await listTags(),
+    );
+
+    vi.stubGlobal("indexedDB", new IDBFactory());
+    await saveImportedJournal(await importJournal(archive));
+
+    expect((await listSessionSummaries()).map((s) => s.id)).toEqual(["a"]);
+    expect((await listTags()).map((t) => t.label)).toEqual(["Warmup"]);
   });
 });
