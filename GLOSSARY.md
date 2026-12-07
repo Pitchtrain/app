@@ -22,6 +22,18 @@ _Avoid_: Sentence, item, detail
 A named collection of Prompts; built-in or user-created.
 _Avoid_: List, deck
 
+**Library**:
+The user's own collection of texts for Reading mode; the only place Reading mode reads from.
+_Avoid_: Personal texts, my texts
+
+**Sample text**:
+A built-in text that ships with the app; added to the Library as an editable copy that remembers which Sample it came from.
+_Avoid_: Library text, module text
+
+**Sample catalog**:
+Where Sample texts are browsed and previewed before adding them to the Library.
+_Avoid_: Library, store
+
 ## Recordings
 
 **Instant review**:
