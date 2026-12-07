@@ -161,6 +161,7 @@ export function useJournalLibrary({
   }
 
   function handleCreateJournalTag(label: string, color: string) {
+    if (!journalLoaded) return null;
     const existing = journalTags.find(
       (tag) => tag.label.trim().toLowerCase() === label.trim().toLowerCase(),
     );
@@ -201,7 +202,7 @@ export function useJournalLibrary({
 
   function handleUpdateJournalTag(id: string, label: string, color: string) {
     const trimmed = label.trim();
-    if (!trimmed) return;
+    if (!trimmed || !journalLoaded) return;
     const existing = journalTags.find((tag) => tag.id === id);
     if (!existing) return;
     const duplicate = journalTags.find(
@@ -228,6 +229,7 @@ export function useJournalLibrary({
   }
 
   async function handleDeleteJournalTag(id: string) {
+    if (!journalLoaded) return;
     const prevTags = journalTags;
     const prevSessions = journalSessions;
     setJournalTags((prev) => prev.filter((tag) => tag.id !== id));
