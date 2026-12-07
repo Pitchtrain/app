@@ -66,12 +66,19 @@ async function listSessionIds(): Promise<string[]> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(SESSIONS_STORE, "readonly");
-    const request = tx
-      .objectStore(SESSIONS_STORE)
-      .index("createdAt")
-      .getAllKeys();
-    request.onsuccess = () => resolve(request.result as string[]);
-    request.onerror = () => reject(request.error);
+    const store = tx.objectStore(SESSIONS_STORE);
+    // The createdAt index skips records without a valid createdAt; append those from the primary keys.
+    const sorted = store.index("createdAt").getAllKeys();
+    const all = store.getAllKeys();
+    all.onsuccess = () => {
+      const seen = new Set(sorted.result);
+      resolve([
+        ...sorted.result,
+        ...all.result.filter((id) => !seen.has(id)),
+      ] as string[]);
+    };
+    sorted.onerror = () => reject(sorted.error);
+    all.onerror = () => reject(all.error);
     tx.oncomplete = () => db.close();
   });
 }

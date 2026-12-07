@@ -161,6 +161,20 @@ describe("journal export round trip", () => {
 });
 
 describe("journal export in Parts", () => {
+  it("iterates every Session oldest first, with Sessions lacking a valid createdAt last", async () => {
+    await putSession(makeSession("late", 2));
+    await putSession({
+      ...makeSession("broken", 0),
+      createdAt: undefined as unknown as number,
+    });
+    await putSession(makeSession("early", 1));
+
+    const ids: string[] = [];
+    for await (const session of iterateSessions()) ids.push(session.id);
+
+    expect(ids).toEqual(["early", "late", "broken"]);
+  });
+
   it("iterates only the given Sessions, in the given order", async () => {
     for (const [id, at] of [
       ["a", 1],
