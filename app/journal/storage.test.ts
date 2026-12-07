@@ -5,7 +5,7 @@ import {
   getStorageWarning,
   loadWarningDismissedAt,
   readStorageEstimate,
-  requestPersistentStorage,
+  ensurePersistentStorage,
   saveWarningDismissedAt,
 } from "./storage";
 
@@ -19,32 +19,73 @@ function memoryStore() {
   };
 }
 
-describe("requestPersistentStorage", () => {
-  it("asks the browser to persist storage only once", async () => {
-    const persist = vi.fn().mockResolvedValue(true);
-    const store = memoryStore();
+describe("ensurePersistentStorage", () => {
+  const granted = () => vi.fn().mockResolvedValue(true);
+  const notYet = () => vi.fn().mockResolvedValue(false);
 
-    await requestPersistentStorage({ persist }, store);
-    await requestPersistentStorage({ persist }, store);
+  it("reports persistent without asking again", async () => {
+    const persist = granted();
+    const state = await ensurePersistentStorage(
+      {},
+      { persisted: granted(), persist },
+      memoryStore(),
+      false,
+    );
+    expect(state).toBe("persistent");
+    expect(persist).not.toHaveBeenCalled();
+  });
 
+  it("asks again on every call where the browser decides silently", async () => {
+    const persist = notYet();
+    const storage = { persisted: notYet(), persist };
+    const flags = memoryStore();
+    await ensurePersistentStorage({}, storage, flags, false);
+    const state = await ensurePersistentStorage({}, storage, flags, false);
+    expect(persist).toHaveBeenCalledTimes(2);
+    expect(state).toBe("best-effort");
+  });
+
+  it("returns persistent when the request is granted", async () => {
+    const state = await ensurePersistentStorage(
+      {},
+      { persisted: notYet(), persist: granted() },
+      memoryStore(),
+      false,
+    );
+    expect(state).toBe("persistent");
+  });
+
+  it("asks a prompting browser only on save, and only once", async () => {
+    const persist = notYet();
+    const storage = { persisted: notYet(), persist };
+    const flags = memoryStore();
+    await ensurePersistentStorage({}, storage, flags, true);
+    expect(persist).not.toHaveBeenCalled();
+    await ensurePersistentStorage({ onSave: true }, storage, flags, true);
+    await ensurePersistentStorage({ onSave: true }, storage, flags, true);
     expect(persist).toHaveBeenCalledTimes(1);
   });
 
-  it("is skipped silently where the API is missing", async () => {
-    await expect(
-      requestPersistentStorage(undefined, memoryStore()),
-    ).resolves.toBeUndefined();
-    await expect(
-      requestPersistentStorage({}, memoryStore()),
-    ).resolves.toBeUndefined();
+  it("reports unsupported where the API is missing", async () => {
+    expect(
+      await ensurePersistentStorage({}, undefined, memoryStore(), false),
+    ).toBe("unsupported");
+    expect(await ensurePersistentStorage({}, {}, memoryStore(), false)).toBe(
+      "unsupported",
+    );
   });
 
-  it("swallows a rejected request", async () => {
-    const persist = vi.fn().mockRejectedValue(new Error("denied"));
-
-    await expect(
-      requestPersistentStorage({ persist }, memoryStore()),
-    ).resolves.toBeUndefined();
+  it("treats a rejected request as best effort", async () => {
+    const state = await ensurePersistentStorage(
+      {},
+      {
+        persisted: notYet(),
+        persist: vi.fn().mockRejectedValue(new Error("denied")),
+      },
+      memoryStore(),
+      false,
+    );
+    expect(state).toBe("best-effort");
   });
 });
 

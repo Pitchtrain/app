@@ -1,3 +1,4 @@
+import {useEffect, useState} from "react";
 import {Link, useNavigate} from "react-router";
 import {useLocale} from "~/hooks/useLocale";
 import {isLocale} from "~/lib/locale";
@@ -14,6 +15,7 @@ import {Separator} from "./ui/separator";
 import {resetOnboarding} from "~/onboarding";
 import {Button} from "./ui/button";
 import {ReadingFeedbackControls} from "./ReadingFeedbackControls";
+import {ensurePersistentStorage, type StoragePersistence} from "~/journal/storage";
 
 const DETECTOR_OPTIONS: Array<{ value: DetectorAlgorithm; label: string }> = [
     {value: "macleod", label: "Macleod"},
@@ -320,6 +322,17 @@ function JournalDataSection({
     onClearAll?: () => void;
 }) {
     const {t} = useTranslation();
+    const [persistence, setPersistence] = useState<StoragePersistence>("unsupported");
+
+    useEffect(() => {
+        let cancelled = false;
+        void ensurePersistentStorage().then((state) => {
+            if (!cancelled) setPersistence(state);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     return (
         <div className="flex items-center justify-between gap-3 p-4">
@@ -330,6 +343,11 @@ function JournalDataSection({
                 <p className="text-xs text-slate-500">
                     {t("journal.sessions", {count: sessionCount})}
                 </p>
+                {persistence !== "unsupported" && (
+                    <p className="text-xs text-slate-500">
+                        {t(persistence === "persistent" ? "settings.storagePersistent" : "settings.storageBestEffort")}
+                    </p>
+                )}
             </div>
             <Button
                 type="button"

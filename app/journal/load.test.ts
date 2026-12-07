@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JournalTag, SessionSummary } from "~/types";
+import { JournalUpgradeBlockedError } from "./db";
 import { loadJournal } from "./load";
 
 const tag: JournalTag = { id: "t1", label: "📚", color: "#00f", createdAt: 1 };
@@ -21,7 +22,12 @@ describe("loadJournal", () => {
       tags: () => Promise.resolve([tag]),
     });
 
-    expect(result).toEqual({ sessions: null, tags: [tag], loaded: false });
+    expect(result).toEqual({
+      sessions: null,
+      tags: [tag],
+      loaded: false,
+      blocked: false,
+    });
   });
 
   it("loads on Retry after a failed load", async () => {
@@ -37,6 +43,19 @@ describe("loadJournal", () => {
       sessions: [summary],
       tags: [tag],
       loaded: true,
+      blocked: false,
+    });
+  });
+
+  it("reports an upgrade blocked by another tab", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const blocked = () => Promise.reject(new JournalUpgradeBlockedError());
+
+    expect(await loadJournal({ sessions: blocked, tags: blocked })).toEqual({
+      sessions: null,
+      tags: null,
+      loaded: false,
+      blocked: true,
     });
   });
 });

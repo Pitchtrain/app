@@ -1,3 +1,4 @@
+import { detectPlatform } from "~/lib/platform";
 import { STORAGE_KEYS } from "~/lib/storageKeys";
 
 type FlagStore = Pick<Storage, "getItem" | "setItem">;
@@ -14,18 +15,42 @@ function browserFlags(): Storage | undefined {
   }
 }
 
-/** Asks once, ever, for persistent storage so WebKit does not evict the Journal. */
-export async function requestPersistentStorage(
+export type StoragePersistence = "persistent" | "best-effort" | "unsupported";
+
+/** Firefox outside iOS shows a permission prompt for persist(); other browsers decide silently. */
+function browserPromptsForPersistence(): boolean {
+  const platform = detectPlatform();
+  return platform === "desktop-firefox" || platform === "android-firefox";
+}
+
+/**
+ * Makes sure WebKit and others do not evict the Journal. Silent browsers are asked
+ * on every call until they grant it (Safari is likelier to once the app is installed).
+ * A prompting browser is asked once, ever, and only when a Session is saved.
+ */
+export async function ensurePersistentStorage(
+  { onSave = false }: { onSave?: boolean } = {},
   storage: Partial<StorageManager> | undefined = browserStorage(),
   flags: FlagStore | undefined = browserFlags(),
-): Promise<void> {
-  if (typeof storage?.persist !== "function") return;
+  prompts: boolean = browserPromptsForPersistence(),
+): Promise<StoragePersistence> {
+  if (
+    typeof storage?.persisted !== "function" ||
+    typeof storage.persist !== "function"
+  ) {
+    return "unsupported";
+  }
   try {
-    if (flags?.getItem(STORAGE_KEYS.storagePersistRequested)) return;
-    flags?.setItem(STORAGE_KEYS.storagePersistRequested, "1");
-    await storage.persist();
+    if (await storage.persisted()) return "persistent";
+    if (prompts) {
+      if (!onSave || flags?.getItem(STORAGE_KEYS.storagePersistRequested)) {
+        return "best-effort";
+      }
+      flags?.setItem(STORAGE_KEYS.storagePersistRequested, "1");
+    }
+    return (await storage.persist()) ? "persistent" : "best-effort";
   } catch {
-    // Not granting persistence is fine; the Journal still works.
+    return "best-effort";
   }
 }
 

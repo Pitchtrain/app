@@ -269,7 +269,10 @@ export default function Home() {
             />
           )}
           {featureToggles.journal && journal.journalLoadFailed ? (
-            <JournalLoadErrorBanner onRetry={journal.retryJournalLoad} />
+            <JournalLoadErrorBanner
+              blocked={journal.journalUpgradeBlocked}
+              onRetry={journal.retryJournalLoad}
+            />
           ) : null}
           {featureToggles.journal && journal.journalLoadInterrupted ? (
             <JournalLoadInterruptedBanner

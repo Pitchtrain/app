@@ -151,6 +151,8 @@
     "language": "Sprache",
     "restartTour": "Tour neu starten",
     "clearData": "Daten löschen",
+    "storagePersistent": "Speicher: wird vom Browser behalten",
+    "storageBestEffort": "Speicher: Der Browser kann ihn löschen, wenn der Platz knapp wird. Installiere die App, damit er eher behalten wird.",
     "clearDataAction": "Löschen",
     "rangeWithHz": "{{label}} ({{minHz}}-{{maxHz}} Hz)",
     "features": {
@@ -326,6 +328,8 @@
     "couldNotLoad": "Tagebuch konnte nicht geladen werden.",
     "loadFailedHint": "Speichern, Import, Export und Löschen sind pausiert, bis es geladen ist. Die Live-Tonhöhenanzeige funktioniert weiter.",
     "retryLoad": "Erneut versuchen",
+    "upgradeBlocked": "Schließe andere Pitchtrain-Tabs, um dein Tagebuch zu aktualisieren.",
+    "upgradeBlockedHint": "Ein anderer offener Tab nutzt noch den alten Tagebuch-Speicher. Schließe ihn und tippe dann auf Erneut versuchen.",
     "loadInterrupted": "Das Tagebuch ist groß und das Laden wurde unterbrochen.",
     "loadInterruptedHint": "Es wird erneut geladen. Exportiere eine Sicherung, sobald es offen ist.",
     "storageSoftTitle": "Dein Tagebuch ist {{size}} groß.",

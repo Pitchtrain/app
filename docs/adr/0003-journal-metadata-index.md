@@ -18,8 +18,10 @@ migrated in place, with no backup to fall back on.
 
 - `DB_VERSION` 2 adds a `sessionMeta` store (name, date, duration, Tags,
   sizes). The `sessions` store and its records stay unchanged.
-- After startup, a cursor walks `sessions` one record at a time and fills
-  `sessionMeta`. The index is derived: idempotent, resumable, rebuildable.
+- Before listing, the load compares the key sets of both stores and indexes
+  each missing Session in its own transaction, so a launch killed midway
+  keeps its progress. The index is derived: idempotent, resumable,
+  rebuildable.
 - Saving or deleting a Session writes both stores in one transaction.
 - The Journal list reads `sessionMeta`; opening a Session reads its full
   record from `sessions`.
