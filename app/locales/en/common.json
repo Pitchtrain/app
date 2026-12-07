@@ -326,6 +326,8 @@
     "couldNotLoad": "Could not load journal.",
     "loadFailedHint": "Saving, import, export and clearing are paused until it loads. Live pitch tracking still works.",
     "retryLoad": "Retry",
+    "upgradeBlocked": "Close other Pitchtrain tabs to update your journal.",
+    "upgradeBlockedHint": "Another open tab still uses the old journal storage. Close it, then tap Retry.",
     "storageSoftTitle": "Your journal is {{size}}.",
     "storageSoftHint": "It lives only on this device. Export a backup now and then so you don't lose it.",
     "storageHardTitle": "Storage almost full.",

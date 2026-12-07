@@ -83,7 +83,7 @@ export function useJournalLibrary({
   const [exportParts, setExportParts] = useState<JournalPart[] | null>(null);
 
   const [journalLoadState, setJournalLoadState] = useState<
-    "loading" | "loaded" | "failed"
+    "loading" | "loaded" | "failed" | "blocked"
   >("loading");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const journalLoaded = journalLoadState === "loaded";
@@ -91,11 +91,11 @@ export function useJournalLibrary({
   useEffect(() => {
     let cancelled = false;
     setJournalLoadState("loading");
-    void loadJournal().then(({ sessions, tags, loaded }) => {
+    void loadJournal().then(({ sessions, tags, loaded, blocked }) => {
       if (cancelled) return;
       if (sessions) setJournalSessions(sessions);
       if (tags) setJournalTags(tags);
-      setJournalLoadState(loaded ? "loaded" : "failed");
+      setJournalLoadState(loaded ? "loaded" : blocked ? "blocked" : "failed");
       // Index Sessions saved before storage version 2, after the list is on screen.
       if (sessions) void backfillSessionIndex().catch(console.error);
     });
@@ -481,7 +481,9 @@ export function useJournalLibrary({
 
   return {
     journalLoaded,
-    journalLoadFailed: journalLoadState === "failed",
+    journalLoadFailed:
+      journalLoadState === "failed" || journalLoadState === "blocked",
+    journalUpgradeBlocked: journalLoadState === "blocked",
     retryJournalLoad,
     canExportJournal,
     journalSessions,

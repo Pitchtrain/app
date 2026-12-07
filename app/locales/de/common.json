@@ -326,6 +326,8 @@
     "couldNotLoad": "Tagebuch konnte nicht geladen werden.",
     "loadFailedHint": "Speichern, Import, Export und Löschen sind pausiert, bis es geladen ist. Die Live-Tonhöhenanzeige funktioniert weiter.",
     "retryLoad": "Erneut versuchen",
+    "upgradeBlocked": "Schließe andere Pitchtrain-Tabs, um dein Tagebuch zu aktualisieren.",
+    "upgradeBlockedHint": "Ein anderer offener Tab nutzt noch den alten Tagebuch-Speicher. Schließe ihn und tippe dann auf Erneut versuchen.",
     "storageSoftTitle": "Dein Tagebuch ist {{size}} groß.",
     "storageSoftHint": "Es liegt nur auf diesem Gerät. Exportiere ab und zu eine Sicherung, damit nichts verloren geht.",
     "storageHardTitle": "Speicher fast voll.",

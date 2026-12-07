@@ -25,9 +25,29 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(SESSION_META_STORE, { keyPath: "id" });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(new JournalUpgradeBlockedError());
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      // Let another tab upgrade instead of blocking it.
+      db.onversionchange = () => db.close();
+      // The caller already gave up; the upgrade itself still completed.
+      if (blocked) db.close();
+      else resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
+}
+
+/** Another tab still has the Journal open with an older storage version. */
+export class JournalUpgradeBlockedError extends Error {
+  constructor() {
+    super("Journal storage upgrade is blocked by another open tab.");
+    this.name = "JournalUpgradeBlockedError";
+  }
 }
 
 function isBrowser() {

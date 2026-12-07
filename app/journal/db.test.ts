@@ -2,6 +2,7 @@ import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PitchSample, SavedSession } from "~/types";
 import {
+  JournalUpgradeBlockedError,
   backfillSessionIndex,
   clearSessions,
   deleteSession,
@@ -303,6 +304,19 @@ describe("journal storage version 2", () => {
       ["a", 10],
     ]);
     expect(reads()).toEqual([]);
+  });
+});
+
+describe("journal storage upgrade blocked by another tab", () => {
+  it("fails with a blocked error instead of hanging, and opens once the tab closes", async () => {
+    const otherTab = await seedVersion1([makeSession("a", 1000)]);
+
+    await expect(listSessionSummaries()).rejects.toBeInstanceOf(
+      JournalUpgradeBlockedError,
+    );
+
+    otherTab.close();
+    expect((await listSessionSummaries()).map((s) => s.id)).toEqual(["a"]);
   });
 });
 

@@ -1,5 +1,9 @@
 import type { JournalTag, SessionSummary } from "~/types";
-import { listSessionSummaries, listTags } from "./db";
+import {
+  JournalUpgradeBlockedError,
+  listSessionSummaries,
+  listTags,
+} from "./db";
 
 export type JournalLoadResult = {
   /** null when that read failed. */
@@ -7,6 +11,8 @@ export type JournalLoadResult = {
   tags: JournalTag[] | null;
   /** Both reads succeeded; only then may the Journal be written to. */
   loaded: boolean;
+  /** A storage upgrade waits for other tabs to close. */
+  blocked: boolean;
 };
 
 /** Loads Session summaries and Tags independently, so one failing keeps the other. */
@@ -26,5 +32,10 @@ export async function loadJournal(
     sessions: value(sessions),
     tags: value(tags),
     loaded: sessions.status === "fulfilled" && tags.status === "fulfilled",
+    blocked: [sessions, tags].some(
+      (result) =>
+        result.status === "rejected" &&
+        result.reason instanceof JournalUpgradeBlockedError,
+    ),
   };
 }
