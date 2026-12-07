@@ -1,7 +1,7 @@
 import type { SessionSummary } from "~/types";
 
-/** About 100 MB: what an iPhone can zip and share without the page being killed (ADR 0002). */
-export const PART_MAX_BYTES = 100 * 1024 * 1024;
+/** About 200 MB: what an iPhone can zip and share without the page being killed (ADR 0002). */
+export const PART_MAX_BYTES = 200 * 1024 * 1024;
 
 // A Pitch trace CSV row with unrounded times and confidences is about this long.
 const CSV_ROW_BYTES = 100;
