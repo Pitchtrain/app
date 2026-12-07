@@ -1,4 +1,4 @@
-import type { JournalTag, SavedSession } from "../types";
+import type { JournalTag, SavedSession, SessionSummary } from "../types";
 import { JOURNAL_DB_NAME } from "~/lib/storageKeys";
 
 const DB_VERSION = 1;
@@ -28,19 +28,57 @@ function isBrowser() {
   return typeof window !== "undefined" && typeof indexedDB !== "undefined";
 }
 
-export async function listSessions(): Promise<SavedSession[]> {
+/** Reads Sessions one record at a time and keeps only their summaries. */
+export async function listSessionSummaries(): Promise<SessionSummary[]> {
+  if (!isBrowser()) return [];
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SESSIONS_STORE, "readonly");
+    const request = tx.objectStore(SESSIONS_STORE).openCursor();
+    const items: SessionSummary[] = [];
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        items.sort((a, b) => b.createdAt - a.createdAt);
+        resolve(items);
+        return;
+      }
+      items.push(summarizeRecord(cursor.value as DbSession | SavedSession));
+      cursor.continue();
+    };
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
+/** Yields full Sessions (all oldest first, or the given ids in order), reading one record at a time. */
+export async function* iterateSessions(
+  ids?: string[],
+): AsyncGenerator<SavedSession> {
+  for (const id of ids ?? (await listSessionIds())) {
+    const session = await getSession(id);
+    if (session) yield session;
+  }
+}
+
+async function listSessionIds(): Promise<string[]> {
   if (!isBrowser()) return [];
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(SESSIONS_STORE, "readonly");
     const store = tx.objectStore(SESSIONS_STORE);
-    const request = store.getAll();
-    request.onsuccess = () => {
-      const items = (request.result as (DbSession | SavedSession)[]).map(dbToSession);
-      items.sort((a, b) => b.createdAt - a.createdAt);
-      resolve(items);
+    // The createdAt index skips records without a valid createdAt; append those from the primary keys.
+    const sorted = store.index("createdAt").getAllKeys();
+    const all = store.getAllKeys();
+    all.onsuccess = () => {
+      const seen = new Set(sorted.result);
+      resolve([
+        ...sorted.result,
+        ...all.result.filter((id) => !seen.has(id)),
+      ] as string[]);
     };
-    request.onerror = () => reject(request.error);
+    sorted.onerror = () => reject(sorted.error);
+    all.onerror = () => reject(all.error);
     tx.oncomplete = () => db.close();
   });
 }
@@ -52,7 +90,11 @@ export async function getSession(id: string): Promise<SavedSession | null> {
     const tx = db.transaction(SESSIONS_STORE, "readonly");
     const request = tx.objectStore(SESSIONS_STORE).get(id);
     request.onsuccess = () =>
-      resolve(request.result ? dbToSession(request.result as DbSession | SavedSession) : null);
+      resolve(
+        request.result
+          ? dbToSession(request.result as DbSession | SavedSession)
+          : null,
+      );
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
   });
@@ -71,6 +113,39 @@ export async function putSession(session: SavedSession): Promise<void> {
     };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** Changes a Session's name or Tags in place, without loading its Recording into a Blob. */
+export async function updateSessionMetadata(
+  id: string,
+  patch: Partial<Pick<SavedSession, "name" | "tagIds">>,
+): Promise<SessionSummary> {
+  if (!isBrowser()) throw new Error("Journal storage is not available.");
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SESSIONS_STORE, "readwrite");
+    const store = tx.objectStore(SESSIONS_STORE);
+    let updated: DbSession | SavedSession | null = null;
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const raw = request.result as DbSession | SavedSession | undefined;
+      if (!raw) {
+        tx.abort();
+        return;
+      }
+      updated = { ...raw, ...patch };
+      store.put(updated);
+    };
+    tx.oncomplete = () => {
+      db.close();
+      if (updated) resolve(summarizeRecord(updated));
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error ?? new Error(`Session ${id} not found.`));
+    };
   });
 }
 
@@ -178,18 +253,19 @@ export async function deleteTag(id: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction([TAGS_STORE, SESSIONS_STORE], "readwrite");
     tx.objectStore(TAGS_STORE).delete(id);
-    const sessionsStore = tx.objectStore(SESSIONS_STORE);
-    const request = sessionsStore.getAll();
+    // Cursor, not getAll(): one record in memory at a time.
+    const request = tx.objectStore(SESSIONS_STORE).openCursor();
     request.onsuccess = () => {
-      for (const session of request.result as SavedSession[]) {
-        const normalized = normalizeSession(session);
-        if (normalized.tagIds.includes(id)) {
-          sessionsStore.put({
-            ...normalized,
-            tagIds: normalized.tagIds.filter((tagId) => tagId !== id),
-          });
-        }
+      const cursor = request.result;
+      if (!cursor) return;
+      const session = normalizeSession(cursor.value as SavedSession);
+      if (session.tagIds.includes(id)) {
+        cursor.update({
+          ...session,
+          tagIds: session.tagIds.filter((tagId) => tagId !== id),
+        });
       }
+      cursor.continue();
     };
     tx.oncomplete = () => {
       db.close();
@@ -220,11 +296,33 @@ function dbToSession(raw: DbSession | SavedSession): SavedSession {
     return {
       ...rest,
       tagIds: Array.isArray(rest.tagIds) ? rest.tagIds : [],
-      audioBlob: new Blob([audioData], { type: rest.audioMimeType || "audio/webm" }),
+      audioBlob: new Blob([audioData], {
+        type: rest.audioMimeType || "audio/webm",
+      }),
     };
   }
   const s = raw as SavedSession;
   return { ...s, tagIds: Array.isArray(s.tagIds) ? s.tagIds : [] };
+}
+
+export function summarizeSession(session: SavedSession): SessionSummary {
+  return summarizeRecord(session);
+}
+
+function summarizeRecord(raw: DbSession | SavedSession): SessionSummary {
+  const audioSizeBytes =
+    "audioData" in raw && raw.audioData instanceof ArrayBuffer
+      ? raw.audioData.byteLength
+      : ((raw as SavedSession).audioBlob?.size ?? 0);
+  return {
+    id: raw.id,
+    name: raw.name,
+    createdAt: raw.createdAt,
+    durationMs: raw.durationMs,
+    tagIds: Array.isArray(raw.tagIds) ? raw.tagIds : [],
+    audioSizeBytes,
+    sampleCount: Array.isArray(raw.samples) ? raw.samples.length : 0,
+  };
 }
 
 function normalizeSession(session: SavedSession): SavedSession {

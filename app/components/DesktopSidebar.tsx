@@ -19,7 +19,7 @@ import type {
     PracticeSet,
     ReadingFeedbackSettings,
     ReadingSettings,
-    SavedSession,
+    SessionSummary,
     VoiceRange,
 } from "~/types";
 import {CUSTOM_RANGE_ID} from "~/ranges";
@@ -32,6 +32,7 @@ import type {FeatureToggles} from "~/featureToggles";
 import {PracticeSetsPanel} from "./PracticeSetsDrawer";
 import {ReadingOptionsPanel} from "./ReadingOptionsDrawer";
 import {ReadingFeedbackControls} from "./ReadingFeedbackControls";
+import {journalSizeBytes} from "~/journal/size";
 
 export type DesktopPanel = "range" | "sets" | "journal" | "reading" | "settings" | null;
 
@@ -64,24 +65,24 @@ type Props = {
     onDetectorChange: (value: DetectorAlgorithm) => void;
     timelineWindowSeconds: number;
     onWindowChange: (value: number) => void;
-    journalSessions: SavedSession[];
+    journalSessions: SessionSummary[];
     journalTags: JournalTag[];
     activeSessionId?: string | null;
     activeJournalTagId: string | null;
     onLoadSession: (id: string) => void;
     onRenameSession: (id: string, name: string) => void;
     onSessionTagChange: (id: string, tagIds: string[]) => void;
-    onCreateJournalTag: (label: string, color: string) => JournalTag | null;
-    onUpdateJournalTag: (id: string, label: string, color: string) => void;
-    onDeleteJournalTag: (id: string) => void;
+    onCreateJournalTag?: (label: string, color: string) => JournalTag | null;
+    onUpdateJournalTag?: (id: string, label: string, color: string) => void;
+    onDeleteJournalTag?: (id: string) => void;
     onJournalTagFilterChange: (tagId: string | null) => void;
     onDeleteSession: (id: string) => void;
     onDownloadSession: (id: string) => void;
     onExportJournal: () => void;
-    onImportJournal: (file: File) => void;
+    onImportJournal?: (file: File) => void;
     canExportJournal?: boolean;
     journalSessionCount: number;
-    onClearAllJournal: () => void;
+    onClearAllJournal?: () => void;
     readingSettings: ReadingSettings;
     onReadingSettingsChange: (settings: ReadingSettings) => void;
     featureToggles: FeatureToggles;
@@ -197,7 +198,7 @@ export function DesktopSidebar({
                             tags={journalTags}
                             activeSessionId={activeSessionId}
                             activeTagId={activeJournalTagId}
-                            totalStorageBytes={journalSessions.reduce((sum, session) => sum + session.audioBlob.size, 0)}
+                            totalStorageBytes={journalSizeBytes(journalSessions)}
                             onLoad={onLoadSession}
                             onRename={onRenameSession}
                             onTagChange={onSessionTagChange}

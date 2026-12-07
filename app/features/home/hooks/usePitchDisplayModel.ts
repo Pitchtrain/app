@@ -42,9 +42,11 @@ export function usePitchDisplayModel({
   customRange,
   highlightedRanges,
 }: Args) {
+  // `samples` grows in place while recording, so its length marks new content.
+  const sampleCount = samples.length;
   const lastStableLiveSample = useMemo(
     () => getLastStableSample(samples),
-    [samples],
+    [samples, sampleCount],
   );
   const replaySample = useMemo(() => {
     if (!recordingSession) return null;
@@ -82,7 +84,7 @@ export function usePitchDisplayModel({
       ? samples[samples.length - 1].timeMs
       : windowMs;
     return summarizeWindow(samples, endMs, windowMs);
-  }, [samples, timelineWindowSeconds]);
+  }, [samples, sampleCount, timelineWindowSeconds]);
   const replaySummary = useMemo(() => {
     if (!recordingSession) return emptySummary();
     return summarizeWindow(

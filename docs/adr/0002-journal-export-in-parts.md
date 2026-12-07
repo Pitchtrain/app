@@ -16,7 +16,7 @@ undocumented. Reading, zipping and blobbing multiplies the data 2–3×.
 
 ## Decision
 
-- When the Journal exceeds ~100 MB, export is split into Parts of ~100 MB,
+- When the Journal exceeds ~200 MB, export is split into Parts of ~200 MB,
   grouped by Session date (oldest first) and listed in a dialog. Smaller
   Journals keep a single one-tap export.
 - Each Part is a self-contained ZIP: its Sessions plus the full manifest

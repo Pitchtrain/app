@@ -4,7 +4,7 @@ import type {
   PracticeSet,
   ReadingFeedbackSettings,
   ReadingSettings,
-  SavedSession,
+  SessionSummary,
   VoiceRange,
 } from "~/types";
 import type { FeatureToggles } from "~/featureToggles";
@@ -12,6 +12,11 @@ import { SettingsDrawer } from "~/components/SettingsDrawer";
 import { PracticeSetsDrawer } from "~/components/PracticeSetsDrawer";
 import { JournalDrawer } from "~/components/JournalDrawer";
 import { JournalSaveDialog } from "~/components/JournalSaveDialog";
+import {
+  JournalExportPartsDialog,
+  type PendingShare,
+} from "~/components/JournalExportPartsDialog";
+import type { JournalPart } from "~/journal/parts";
 import { PracticeActiveSheet } from "~/components/PracticeActiveSheet";
 import { ReadingOptionsDrawer } from "~/components/ReadingOptionsDrawer";
 
@@ -39,7 +44,7 @@ type Props = {
   readingFeedback: ReadingFeedbackSettings;
   onReadingFeedbackChange: (settings: ReadingFeedbackSettings) => void;
   journalSessionCount: number;
-  onClearAllJournal: () => void;
+  onClearAllJournal?: () => void;
   practiceDrawerOpen: boolean;
   onPracticeDrawerOpenChange: (open: boolean) => void;
   practiceSets: PracticeSet[];
@@ -47,7 +52,7 @@ type Props = {
   onPracticeSetsChange: (sets: PracticeSet[], activeSetIds: string[]) => void;
   journalDrawerOpen: boolean;
   onJournalDrawerOpenChange: (open: boolean) => void;
-  journalSessions: SavedSession[];
+  journalSessions: SessionSummary[];
   journalTags: JournalTag[];
   activeSessionId: string | null;
   activeJournalTagId: string | null;
@@ -55,17 +60,21 @@ type Props = {
   onLoadSession: (id: string) => void;
   onRenameSession: (id: string, name: string) => void;
   onSessionTagChange: (id: string, tagIds: string[]) => void;
-  onCreateJournalTag: (label: string, color: string) => JournalTag | null;
-  onUpdateJournalTag: (id: string, label: string, color: string) => void;
-  onDeleteJournalTag: (id: string) => void;
+  onCreateJournalTag?: (label: string, color: string) => JournalTag | null;
+  onUpdateJournalTag?: (id: string, label: string, color: string) => void;
+  onDeleteJournalTag?: (id: string) => void;
   onJournalTagFilterChange: (tagId: string | null) => void;
   onDeleteSession: (id: string) => void;
   onDownloadSession: (id: string) => void;
   onExportJournal: () => void;
-  onImportJournal: (file: File) => void;
+  /** Missing while the Journal has not loaded. */
+  onImportJournal?: (file: File) => void;
   canExportJournal?: boolean;
-  saveDialogSession: SavedSession | null;
+  saveDialogSession: SessionSummary | null;
   onSaveDialogClose: () => void;
+  exportParts: JournalPart[] | null;
+  onExportPartsClose: () => void;
+  onExportPart: (index: number) => Promise<PendingShare | null>;
   practiceActiveSheetOpen: boolean;
   onPracticeActiveSheetOpenChange: (open: boolean) => void;
   onTogglePracticeSet: (id: string) => void;
@@ -132,6 +141,9 @@ export function HomeOverlays({
   canExportJournal,
   saveDialogSession,
   onSaveDialogClose,
+  exportParts,
+  onExportPartsClose,
+  onExportPart,
   practiceActiveSheetOpen,
   onPracticeActiveSheetOpenChange,
   onTogglePracticeSet,
@@ -216,6 +228,11 @@ export function HomeOverlays({
         onDownload={onDownloadSession}
         onTagChange={onSessionTagChange}
         onCreateTag={onCreateJournalTag}
+      />
+      <JournalExportPartsDialog
+        parts={exportParts}
+        onClose={onExportPartsClose}
+        onExportPart={onExportPart}
       />
       <PracticeActiveSheet
         open={practiceActiveSheetOpen}

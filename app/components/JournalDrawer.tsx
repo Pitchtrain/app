@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { JournalTag, SavedSession } from "../types";
+import type { JournalTag, SessionSummary } from "../types";
 import {
   Drawer,
   DrawerContent,
@@ -12,7 +12,7 @@ import { JournalPanel } from "./JournalPanel";
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  sessions: SavedSession[];
+  sessions: SessionSummary[];
   tags: JournalTag[];
   activeSessionId?: string | null;
   activeTagId: string | null;
@@ -20,14 +20,14 @@ type Props = {
   onLoad: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onTagChange: (id: string, tagIds: string[]) => void;
-  onCreateTag: (label: string, color: string) => JournalTag | null;
-  onUpdateTag: (id: string, label: string, color: string) => void;
-  onDeleteTag: (id: string) => void;
+  onCreateTag?: (label: string, color: string) => JournalTag | null;
+  onUpdateTag?: (id: string, label: string, color: string) => void;
+  onDeleteTag?: (id: string) => void;
   onTagFilterChange: (tagId: string | null) => void;
   onDelete: (id: string) => void;
   onDownload: (id: string) => void;
   onExport: () => void;
-  onImport: (file: File) => void;
+  onImport?: (file: File) => void;
   canExport?: boolean;
 };
 

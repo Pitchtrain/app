@@ -47,7 +47,8 @@ export type SettingsPanelProps = {
     readingFeedback: ReadingFeedbackSettings;
     onReadingFeedbackChange: (settings: ReadingFeedbackSettings) => void;
     journalSessionCount: number;
-    onClearAllJournal: () => void;
+    /** Missing while the Journal has not loaded; disables clear-all. */
+    onClearAllJournal?: () => void;
     featureToggles: FeatureToggles;
     onFeatureTogglesChange: (toggles: FeatureToggles) => void;
     /** Toggles can't change mid-take. */
@@ -316,7 +317,7 @@ function JournalDataSection({
     onClearAll,
 }: {
     sessionCount: number;
-    onClearAll: () => void;
+    onClearAll?: () => void;
 }) {
     const {t} = useTranslation();
 
@@ -335,7 +336,7 @@ function JournalDataSection({
                 variant="destructive"
                 size="sm"
                 onClick={onClearAll}
-                disabled={sessionCount === 0}
+                disabled={sessionCount === 0 || !onClearAll}
                 className="shrink-0"
             >
                 <Trash2Icon className="size-3.5"/>

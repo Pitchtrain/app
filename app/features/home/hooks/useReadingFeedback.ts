@@ -25,8 +25,9 @@ export function useReadingFeedback({
   const [visibleReadingFeedbackDirection, setVisibleReadingFeedbackDirection] =
     useState<ReadingFeedbackDirection | null>(null);
 
+  // `samples` grows in place while recording, so key the effect on its last item.
+  const latestSample = samples[samples.length - 1] ?? null;
   useEffect(() => {
-    const latestSample = samples[samples.length - 1] ?? null;
     if (!active) {
       readingFeedbackHoldRef.current = null;
       setVisibleReadingFeedbackDirection(null);
@@ -63,7 +64,7 @@ export function useReadingFeedback({
 
     readingFeedbackHoldRef.current = null;
     setVisibleReadingFeedbackDirection(null);
-  }, [active, feedback, samples, selectedRange]);
+  }, [active, feedback, latestSample, selectedRange]);
 
   return visibleReadingFeedbackDirection;
 }

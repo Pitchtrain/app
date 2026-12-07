@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DownloadIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { JournalTag, SavedSession } from "../types";
+import type { JournalTag, SessionSummary } from "../types";
 import {
   Dialog,
   DialogContent,
@@ -14,13 +14,13 @@ import { Button } from "./ui/button";
 import { JournalTagPicker } from "./JournalTagPicker";
 
 type Props = {
-  session: SavedSession | null;
+  session: SessionSummary | null;
   tags: JournalTag[];
   onClose: () => void;
   onRename: (id: string, name: string) => void;
   onDownload: (id: string) => void;
   onTagChange: (id: string, tagIds: string[]) => void;
-  onCreateTag: (label: string, color: string) => JournalTag | null;
+  onCreateTag?: (label: string, color: string) => JournalTag | null;
 };
 
 export function JournalSaveDialog({

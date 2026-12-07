@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CheckIcon, Trash2Icon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { JournalTag, SavedSession } from "../types";
+import type { JournalTag, SessionSummary } from "../types";
 import { TAG_COLORS, getTagSessionCounts, tagPillStyle } from "../journal/tags";
 import { Button } from "./ui/button";
 import {
@@ -16,7 +16,7 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tags: JournalTag[];
-  sessions: SavedSession[];
+  sessions: SessionSummary[];
   onUpdateTag: (id: string, label: string, color: string) => void;
   onDeleteTag: (id: string) => void;
 };
