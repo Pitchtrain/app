@@ -12,6 +12,14 @@ import { parseSamplesCSV, samplesToCSV } from "./csv";
 
 const MANIFEST_VERSION = 1;
 
+/** The archive was written by a newer or unknown version of the app. */
+export class UnsupportedJournalVersionError extends Error {
+  constructor(version: unknown) {
+    super(`Unsupported journal manifest version: ${String(version)}.`);
+    this.name = "UnsupportedJournalVersionError";
+  }
+}
+
 export type ReadingArchive = {
   texts: ReadingText[];
   activeTextId: string | null;
@@ -105,11 +113,18 @@ export async function importJournal(file: Blob): Promise<{
   }
   const manifestText = await manifestEntry.async("string");
   const manifest = JSON.parse(manifestText) as Manifest;
+  if (!manifest || typeof manifest !== "object") {
+    throw new Error("manifest.json is malformed.");
+  }
+  // Checked first: a newer version may have a different layout.
   if (
-    !manifest ||
-    typeof manifest !== "object" ||
-    !Array.isArray(manifest.sessions)
+    !Number.isInteger(manifest.version) ||
+    manifest.version < 1 ||
+    manifest.version > MANIFEST_VERSION
   ) {
+    throw new UnsupportedJournalVersionError(manifest.version);
+  }
+  if (!Array.isArray(manifest.sessions)) {
     throw new Error("manifest.json is malformed.");
   }
 
