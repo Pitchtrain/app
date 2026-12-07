@@ -41,6 +41,7 @@ import {
   UnsupportedJournalVersionError,
 } from "~/journal/zip";
 import { deliverFile } from "~/lib/share";
+import type { PendingShare } from "~/components/JournalExportPartsDialog";
 import {
   createJournalTag,
   READING_SESSION_TAG_COLOR,
@@ -379,9 +380,13 @@ export function useJournalLibrary({
     }
   }
 
-  /** Builds one Part from storage and hands it to the user; each Part carries the full manifest. */
-  async function handleExportPart(index: number) {
-    if (!exportParts) return;
+  /**
+   * Builds one Part from storage and hands it to the user; each Part carries the full manifest.
+   * Returns a Share action when the tap that started it has expired: the Parts dialog shows it
+   * in the Part's row, since a toast outside the modal dialog cannot be tapped.
+   */
+  async function handleExportPart(index: number): Promise<PendingShare | null> {
+    if (!exportParts) return null;
     const part = exportParts[index];
     const { reading, practiceSets } = exportArchives();
     try {
@@ -392,13 +397,23 @@ export function useJournalLibrary({
         practiceSets,
       );
       const stamp = new Date().toISOString().slice(0, 10);
-      await deliver(
-        blob,
-        `pitchtrain-journal-${stamp}-part-${index + 1}-of-${exportParts.length}.zip`,
-      );
+      const filename = `pitchtrain-journal-${stamp}-part-${index + 1}-of-${exportParts.length}.zip`;
+      const share: PendingShare = async () => {
+        try {
+          return (await deliverFile(blob, filename)) === "blocked"
+            ? share
+            : null;
+        } catch (error) {
+          console.error(error);
+          toast.error(t("journal.couldNotExport"));
+          return null;
+        }
+      };
+      return await share();
     } catch (error) {
       console.error(error);
       toast.error(t("journal.couldNotExport"));
+      return null;
     }
   }
 

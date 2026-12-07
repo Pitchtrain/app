@@ -13,10 +13,14 @@ import {
 } from "./ui/dialog";
 import { Button } from "./ui/button";
 
+/** Shares a built Part on a fresh tap; returns itself again if that tap was still too late. */
+export type PendingShare = () => Promise<PendingShare | null>;
+
 type Props = {
   parts: JournalPart[] | null;
   onClose: () => void;
-  onExportPart: (index: number) => Promise<void>;
+  /** Resolves to a Share action when the Part is built but the tap that started it has expired. */
+  onExportPart: (index: number) => Promise<PendingShare | null>;
 };
 
 export function JournalExportPartsDialog({
@@ -26,23 +30,37 @@ export function JournalExportPartsDialog({
 }: Props) {
   const { t } = useTranslation();
   const [busyIndex, setBusyIndex] = useState<number | null>(null);
+  // Holds one built Part at most, so peak memory stays at one Part's size.
+  const [ready, setReady] = useState<{
+    index: number;
+    share: PendingShare;
+  } | null>(null);
   const totalBytes = parts?.reduce((sum, part) => sum + part.sizeBytes, 0) ?? 0;
 
   async function exportPart(index: number) {
-    // One Part at a time keeps peak memory at one Part's size.
+    // Shares the built Part straight from this tap, or builds it first.
+    const run =
+      ready?.index === index ? ready.share : () => onExportPart(index);
+    setReady(null);
     setBusyIndex(index);
     try {
-      await onExportPart(index);
+      const share = await run();
+      setReady(share ? { index, share } : null);
     } finally {
       setBusyIndex(null);
     }
+  }
+
+  function close() {
+    setReady(null);
+    onClose();
   }
 
   return (
     <Dialog
       open={parts != null}
       onOpenChange={(next) => {
-        if (!next && busyIndex == null) onClose();
+        if (!next && busyIndex == null) close();
       }}
     >
       <DialogContent className="sm:w-[min(92vw,28rem)]">
@@ -76,9 +94,14 @@ export function JournalExportPartsDialog({
                   {" · "}
                   {formatBytes(part.sizeBytes)}
                 </div>
+                {ready?.index === index && (
+                  <div className="text-xs font-semibold text-slate-700">
+                    {t("journal.fileReady")}
+                  </div>
+                )}
               </div>
               <Button
-                variant="outline"
+                variant={ready?.index === index ? "default" : "outline"}
                 className="shrink-0 rounded-full"
                 disabled={busyIndex != null}
                 onClick={() => void exportPart(index)}
@@ -98,7 +121,7 @@ export function JournalExportPartsDialog({
             size="lg"
             className="h-14 rounded-full text-base font-semibold"
             disabled={busyIndex != null}
-            onClick={onClose}
+            onClick={close}
           >
             {t("common.done")}
           </Button>
