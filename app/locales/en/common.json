@@ -329,7 +329,7 @@
     "loadInterrupted": "The journal is large and loading was interrupted.",
     "loadInterruptedHint": "It is loading again. Once it's open, export a backup.",
     "storageSoftTitle": "Your journal is {{size}}.",
-    "storageSoftHint": "It lives only on this device. Export a backup now and then so you don't lose it.",
+    "storageSoftHint": "It lives only on this device. Export a backup now and then so you have a copy.",
     "storageHardTitle": "Storage almost full.",
     "storageHardHint": "Your browser is running out of space for this app. Export your journal, then delete old sessions to free space.",
     "dismissWarning": "Dismiss",

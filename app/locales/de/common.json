@@ -329,7 +329,7 @@
     "loadInterrupted": "Das Tagebuch ist groß und das Laden wurde unterbrochen.",
     "loadInterruptedHint": "Es wird erneut geladen. Exportiere eine Sicherung, sobald es offen ist.",
     "storageSoftTitle": "Dein Tagebuch ist {{size}} groß.",
-    "storageSoftHint": "Es liegt nur auf diesem Gerät. Exportiere ab und zu eine Sicherung, damit nichts verloren geht.",
+    "storageSoftHint": "Es liegt nur auf diesem Gerät. Exportiere ab und zu eine Sicherung, damit du eine Kopie hast.",
     "storageHardTitle": "Speicher fast voll.",
     "storageHardHint": "Dein Browser hat kaum noch Platz für diese App. Exportiere dein Tagebuch und lösche dann alte Sitzungen, um Platz zu schaffen.",
     "dismissWarning": "Ausblenden",
