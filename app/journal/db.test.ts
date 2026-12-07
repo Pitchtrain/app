@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PitchSample, SavedSession } from "~/types";
 import {
   JournalUpgradeBlockedError,
-  backfillSessionIndex,
   clearSessions,
   deleteSession,
   deleteTag,
@@ -334,8 +333,8 @@ describe("journal storage upgrade blocked by another tab", () => {
   });
 });
 
-describe("journal metadata index backfill", () => {
-  it("lists every Session before the backfill, then resumes it without duplicates", async () => {
+describe("journal metadata index fills before listing", () => {
+  it("lists a version-1 Journal reading each Session once, never all at once", async () => {
     (
       await seedVersion1([
         makeSession("a", 1000),
@@ -343,26 +342,72 @@ describe("journal metadata index backfill", () => {
         makeSession("ccc", 3000),
       ])
     ).close();
-    // A rename after the upgrade indexes "a", like a backfill killed after one record.
-    await updateSessionMetadata("a", { name: "Renamed" });
-
-    const fallback = await listSessionSummaries();
-    expect(fallback.map((s) => [s.id, s.name])).toEqual([
-      ["ccc", "Session ccc"],
-      ["bb", "Session bb"],
-      ["a", "Renamed"],
-    ]);
 
     const reads = spyOnSessionRecordReads();
-    await backfillSessionIndex();
-    expect(reads().length).toBe(2);
+    const summaries = await listSessionSummaries();
+
+    expect(summaries.map((s) => [s.id, s.audioSizeBytes])).toEqual([
+      ["ccc", 30],
+      ["bb", 20],
+      ["a", 10],
+    ]);
+    expect(reads()).toEqual(["get", "get", "get"]);
+  });
+
+  it("resumes after a killed load, reading only the Sessions not yet indexed", async () => {
+    (
+      await seedVersion1([
+        makeSession("a", 1000),
+        makeSession("bb", 2000),
+        makeSession("ccc", 3000),
+      ])
+    ).close();
+    // The page dies while indexing the second Session.
+    const realGet = IDBObjectStore.prototype.get;
+    let gets = 0;
+    vi.spyOn(IDBObjectStore.prototype, "get").mockImplementation(function (
+      this: IDBObjectStore,
+      key,
+    ) {
+      if (++gets === 2) throw new Error("killed");
+      return realGet.call(this, key);
+    });
+    await expect(listSessionSummaries()).rejects.toThrow("killed");
     vi.restoreAllMocks();
 
-    const afterBackfill = spyOnSessionRecordReads();
-    expect(await listSessionSummaries()).toEqual(fallback);
-    await backfillSessionIndex();
-    expect(afterBackfill()).toEqual([]);
-    expect(await listSessionSummaries()).toEqual(fallback);
+    const reads = spyOnSessionRecordReads();
+    expect((await listSessionSummaries()).map((s) => s.id)).toEqual([
+      "ccc",
+      "bb",
+      "a",
+    ]);
+    expect(reads()).toEqual(["get", "get"]);
+  });
+
+  it("drops an indexed id whose Session is gone, even when the counts match", async () => {
+    await putSession(makeSession("a", 1000));
+    await putSession(makeSession("gone", 2000));
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open(JOURNAL_DB_NAME);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const { audioBlob, ...rest } = makeSession("new", 3000);
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("sessions", "readwrite");
+      tx.objectStore("sessions").delete("gone");
+      tx.objectStore("sessions").put({
+        ...rest,
+        audioData: new ArrayBuffer(audioBlob.size),
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+
+    expect((await listSessionSummaries()).map((s) => s.id)).toEqual([
+      "new",
+      "a",
+    ]);
   });
 });
 
@@ -413,14 +458,16 @@ describe("journal metadata index stays paired with Sessions", () => {
   });
 });
 
-/** Names of the object stores whose values were read through get, getAll or a cursor. */
+/** Methods (get, getAll, openCursor) that read records from the sessions store, one entry per call. */
 function spyOnSessionRecordReads() {
-  const spies = (["get", "getAll", "openCursor"] as const).map((method) =>
+  const methods = ["get", "getAll", "openCursor"] as const;
+  const spies = methods.map((method) =>
     vi.spyOn(IDBObjectStore.prototype, method),
   );
   return () =>
-    spies
-      .flatMap((spy) => spy.mock.contexts as IDBObjectStore[])
-      .map((store) => store.name)
-      .filter((name) => name === "sessions");
+    spies.flatMap((spy, i) =>
+      (spy.mock.contexts as IDBObjectStore[])
+        .filter((store) => store.name === "sessions")
+        .map(() => methods[i]),
+    );
 }

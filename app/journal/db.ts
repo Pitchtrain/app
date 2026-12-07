@@ -55,59 +55,33 @@ function isBrowser() {
 }
 
 /**
- * Lists Session summaries newest first. Reads only the index once it covers every
- * Session; until the backfill finishes, reads Sessions one record at a time instead.
+ * Lists Session summaries newest first, from the index only. First indexes Sessions it
+ * lacks (saved before version 2) one record per transaction, so a load killed midway
+ * keeps its progress and the next launch resumes where it stopped.
  */
 export async function listSessionSummaries(): Promise<SessionSummary[]> {
   if (!isBrowser()) return [];
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction([SESSIONS_STORE, SESSION_META_STORE], "readonly");
-    const items: SessionSummary[] = [];
-    const done = () => {
-      items.sort((a, b) => b.createdAt - a.createdAt);
-      resolve(items);
-    };
-    // Every write since version 2 keeps both stores paired, so equal counts mean a complete index.
-    const sessionCount = tx.objectStore(SESSIONS_STORE).count();
-    const metaCount = tx.objectStore(SESSION_META_STORE).count();
-    metaCount.onsuccess = () => {
-      if (metaCount.result === sessionCount.result) {
-        const request = tx.objectStore(SESSION_META_STORE).getAll();
-        request.onsuccess = () => {
-          items.push(...(request.result as SessionSummary[]));
-          done();
-        };
-        return;
-      }
-      const request = tx.objectStore(SESSIONS_STORE).openCursor();
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor) return done();
-        items.push(summarizeRecord(cursor.value as DbSession | SavedSession));
-        cursor.continue();
-      };
-    };
-    tx.oncomplete = () => db.close();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
-}
-
-/**
- * Adds Sessions saved before version 2 to the index, one record per transaction.
- * Idempotent, so it simply runs again after an interrupted launch.
- */
-export async function backfillSessionIndex(): Promise<void> {
-  if (!isBrowser()) return;
   const [sessionIds, indexedIds] = await Promise.all([
     listKeys(SESSIONS_STORE),
     listKeys(SESSION_META_STORE),
   ]);
+  // Compare key sets, not counts: an orphaned index entry can hide a missing one.
+  const sessions = new Set(sessionIds);
   const indexed = new Set(indexedIds);
-  for (const id of sessionIds) {
-    if (!indexed.has(id)) await indexSession(id);
+  for (const id of [...sessionIds, ...indexedIds]) {
+    if (sessions.has(id) !== indexed.has(id)) await indexSession(id);
   }
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SESSION_META_STORE, "readonly");
+    const request = tx.objectStore(SESSION_META_STORE).getAll();
+    request.onsuccess = () => {
+      const items = request.result as SessionSummary[];
+      resolve(items.sort((a, b) => b.createdAt - a.createdAt));
+    };
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => db.close();
+  });
 }
 
 async function listKeys(storeName: string): Promise<string[]> {
@@ -121,6 +95,7 @@ async function listKeys(storeName: string): Promise<string[]> {
   });
 }
 
+/** Makes the index entry for one Session match its record: written, or removed if the Session is gone. */
 async function indexSession(id: string): Promise<void> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
@@ -132,7 +107,9 @@ async function indexSession(id: string): Promise<void> {
     const request = tx.objectStore(SESSIONS_STORE).get(id);
     request.onsuccess = () => {
       const raw = request.result as DbSession | SavedSession | undefined;
-      if (raw) tx.objectStore(SESSION_META_STORE).put(summarizeRecord(raw));
+      const meta = tx.objectStore(SESSION_META_STORE);
+      if (raw) meta.put(summarizeRecord(raw));
+      else meta.delete(id);
     };
     tx.oncomplete = () => {
       db.close();
