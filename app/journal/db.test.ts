@@ -2,6 +2,7 @@ import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PitchSample, SavedSession } from "~/types";
 import {
+  backfillSessionIndex,
   clearSessions,
   deleteSession,
   deleteTag,
@@ -302,6 +303,38 @@ describe("journal storage version 2", () => {
       ["a", 10],
     ]);
     expect(reads()).toEqual([]);
+  });
+});
+
+describe("journal metadata index backfill", () => {
+  it("lists every Session before the backfill, then resumes it without duplicates", async () => {
+    (
+      await seedVersion1([
+        makeSession("a", 1000),
+        makeSession("bb", 2000),
+        makeSession("ccc", 3000),
+      ])
+    ).close();
+    // A rename after the upgrade indexes "a", like a backfill killed after one record.
+    await updateSessionMetadata("a", { name: "Renamed" });
+
+    const fallback = await listSessionSummaries();
+    expect(fallback.map((s) => [s.id, s.name])).toEqual([
+      ["ccc", "Session ccc"],
+      ["bb", "Session bb"],
+      ["a", "Renamed"],
+    ]);
+
+    const reads = spyOnSessionRecordReads();
+    await backfillSessionIndex();
+    expect(reads().length).toBe(2);
+    vi.restoreAllMocks();
+
+    const afterBackfill = spyOnSessionRecordReads();
+    expect(await listSessionSummaries()).toEqual(fallback);
+    await backfillSessionIndex();
+    expect(afterBackfill()).toEqual([]);
+    expect(await listSessionSummaries()).toEqual(fallback);
   });
 });
 

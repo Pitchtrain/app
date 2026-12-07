@@ -18,6 +18,7 @@ import {
   saveLibraryFilters,
 } from "~/readingLibraryFilters";
 import {
+  backfillSessionIndex,
   clearSessions,
   deleteSession,
   deleteTag,
@@ -95,6 +96,8 @@ export function useJournalLibrary({
       if (sessions) setJournalSessions(sessions);
       if (tags) setJournalTags(tags);
       setJournalLoadState(loaded ? "loaded" : "failed");
+      // Index Sessions saved before storage version 2, after the list is on screen.
+      if (sessions) void backfillSessionIndex().catch(console.error);
     });
     return () => {
       cancelled = true;

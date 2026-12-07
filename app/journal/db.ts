@@ -74,6 +74,55 @@ export async function listSessionSummaries(): Promise<SessionSummary[]> {
   });
 }
 
+/**
+ * Adds Sessions saved before version 2 to the index, one record per transaction.
+ * Idempotent, so it simply runs again after an interrupted launch.
+ */
+export async function backfillSessionIndex(): Promise<void> {
+  if (!isBrowser()) return;
+  const [sessionIds, indexedIds] = await Promise.all([
+    listKeys(SESSIONS_STORE),
+    listKeys(SESSION_META_STORE),
+  ]);
+  const indexed = new Set(indexedIds);
+  for (const id of sessionIds) {
+    if (!indexed.has(id)) await indexSession(id);
+  }
+}
+
+async function listKeys(storeName: string): Promise<string[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readonly");
+    const request = tx.objectStore(storeName).getAllKeys();
+    request.onsuccess = () => resolve(request.result as string[]);
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
+async function indexSession(id: string): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(
+      [SESSIONS_STORE, SESSION_META_STORE],
+      "readwrite",
+    );
+    // Read inside the write transaction, so a concurrent delete or rename cannot be undone.
+    const request = tx.objectStore(SESSIONS_STORE).get(id);
+    request.onsuccess = () => {
+      const raw = request.result as DbSession | SavedSession | undefined;
+      if (raw) tx.objectStore(SESSION_META_STORE).put(summarizeRecord(raw));
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 /** Yields full Sessions (all oldest first, or the given ids in order), reading one record at a time. */
 export async function* iterateSessions(
   ids?: string[],
