@@ -337,6 +337,7 @@
     "couldNotRename": "Could not rename session.",
     "couldNotDelete": "Could not delete session.",
     "couldNotExport": "Could not export journal.",
+    "couldNotDeliverFile": "Could not share or download the file.",
     "couldNotImport": "Could not import journal.",
     "unsupportedVersion": "This backup is from a newer or unknown version of Pitchtrain. Update the app and import it again. Your journal was not changed.",
     "share": "Share",

@@ -337,6 +337,7 @@
     "couldNotRename": "Umbenennen fehlgeschlagen.",
     "couldNotDelete": "Löschen fehlgeschlagen.",
     "couldNotExport": "Export fehlgeschlagen.",
+    "couldNotDeliverFile": "Datei konnte nicht geteilt oder heruntergeladen werden.",
     "couldNotImport": "Import fehlgeschlagen.",
     "unsupportedVersion": "Diese Sicherung stammt aus einer neueren oder unbekannten Pitchtrain-Version. Aktualisiere die App und importiere sie erneut. Dein Tagebuch wurde nicht verändert.",
     "share": "Teilen",

@@ -294,22 +294,28 @@ export function useJournalLibrary({
   }
 
   async function handleDownloadSessionById(id: string) {
+    let fetched: SavedSession | null;
     try {
-      const fetched = await getSession(id);
-      if (!fetched) {
-        toast.error(t("journal.sessionNotFound"));
-        return;
-      }
-      const safeName =
-        fetched.name.replace(/[^a-z0-9\-_.]+/gi, "_") || "session";
-      const extension = extensionForMimeType(fetched.audioMimeType);
+      fetched = await getSession(id);
+    } catch (error) {
+      console.error(error);
+      toast.error(t("journal.couldNotLoadSession"));
+      return;
+    }
+    if (!fetched) {
+      toast.error(t("journal.sessionNotFound"));
+      return;
+    }
+    const safeName = fetched.name.replace(/[^a-z0-9\-_.]+/gi, "_") || "session";
+    const extension = extensionForMimeType(fetched.audioMimeType);
+    try {
       await deliver(
         new Blob([fetched.audioBlob], { type: fetched.audioMimeType }),
         `${safeName}.${extension}`,
       );
     } catch (error) {
       console.error(error);
-      toast.error(t("journal.couldNotLoadSession"));
+      toast.error(t("journal.couldNotDeliverFile"));
     }
   }
 
