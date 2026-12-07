@@ -20,12 +20,19 @@ import {
 import { pageMeta } from "~/lib/seo";
 import { type ChartMode } from "~/components/PitchTimelineChart";
 import { TopBar } from "~/components/TopBar";
+import {
+  JournalLoadErrorBanner,
+  JournalLoadInterruptedBanner,
+} from "~/components/JournalLoadErrorBanner";
+import { JournalStorageWarningBanner } from "~/components/JournalStorageWarningBanner";
 import { type DesktopPanel, DesktopSidebar } from "~/components/DesktopSidebar";
 import { useRangeSettingsState } from "~/features/home/hooks/useRangeSettingsState";
 import { usePracticeState } from "~/features/home/hooks/usePracticeState";
 import { useReadingState } from "~/features/home/hooks/useReadingState";
 import { usePitchRecording } from "~/features/home/hooks/usePitchRecording";
 import { useJournalLibrary } from "~/features/home/hooks/useJournalLibrary";
+import { useStorageWarning } from "~/features/home/hooks/useStorageWarning";
+import { journalSizeBytes } from "~/journal/size";
 import { useFeatureToggles } from "~/features/home/hooks/useFeatureToggles";
 import { usePitchDisplayModel } from "~/features/home/hooks/usePitchDisplayModel";
 import { useReadingFeedback } from "~/features/home/hooks/useReadingFeedback";
@@ -148,9 +155,10 @@ export default function Home() {
     feedback: reading.readingSettings.feedback,
     active: isReadingMode || isSentenceFeedbackActive,
   });
-  const totalStorageBytes = journal.journalSessions.reduce(
-    (sum, session) => sum + session.audioBlob.size,
-    0,
+  const totalStorageBytes = journalSizeBytes(journal.journalSessions);
+  const storageWarning = useStorageWarning(
+    totalStorageBytes,
+    featureToggles.journal && journal.journalLoaded,
   );
 
   // A feature switched off while in use falls back to Detail mode / Setup.
@@ -260,6 +268,23 @@ export default function Home() {
               onAutoAdvanceToggle={practice.setAutoAdvanceEnabled}
             />
           )}
+          {featureToggles.journal && journal.journalLoadFailed ? (
+            <JournalLoadErrorBanner onRetry={journal.retryJournalLoad} />
+          ) : null}
+          {featureToggles.journal && journal.journalLoadInterrupted ? (
+            <JournalLoadInterruptedBanner
+              onDismiss={journal.dismissJournalLoadInterrupted}
+            />
+          ) : null}
+          {storageWarning.warning ? (
+            <JournalStorageWarningBanner
+              warning={storageWarning.warning}
+              journalBytes={totalStorageBytes}
+              canExport={journal.canExportJournal}
+              onExport={() => void journal.handleExportJournal()}
+              onDismiss={storageWarning.dismiss}
+            />
+          ) : null}
           <SessionTransport
             mode={recording.mode}
             recordingSession={recording.recordingSession}
@@ -269,7 +294,11 @@ export default function Home() {
             durationMs={recording.durationMs}
             elapsedMs={recording.elapsedMs}
             isReadingMode={isReadingMode}
-            canSave={featureToggles.journal && activeSessionId == null}
+            canSave={
+              featureToggles.journal &&
+              activeSessionId == null &&
+              journal.journalLoaded
+            }
             isUnsaved={activeSessionId == null}
             onTogglePlay={recording.togglePlay}
             onSeek={recording.seek}
@@ -326,17 +355,33 @@ export default function Home() {
           onSessionTagChange={(id, tagIds) =>
             void journal.handleSessionTagChange(id, tagIds)
           }
-          onCreateJournalTag={journal.handleCreateJournalTag}
-          onUpdateJournalTag={journal.handleUpdateJournalTag}
-          onDeleteJournalTag={(id) => void journal.handleDeleteJournalTag(id)}
+          onCreateJournalTag={
+            journal.journalLoaded ? journal.handleCreateJournalTag : undefined
+          }
+          onUpdateJournalTag={
+            journal.journalLoaded ? journal.handleUpdateJournalTag : undefined
+          }
+          onDeleteJournalTag={
+            journal.journalLoaded
+              ? (id) => void journal.handleDeleteJournalTag(id)
+              : undefined
+          }
           onJournalTagFilterChange={journal.setActiveJournalTagId}
           onDeleteSession={(id) => void journal.handleDeleteSession(id)}
           onDownloadSession={(id) => void journal.handleDownloadSessionById(id)}
           onExportJournal={() => void journal.handleExportJournal()}
-          onImportJournal={(file) => void journal.handleImportJournal(file)}
+          onImportJournal={
+            journal.journalLoaded
+              ? (file) => void journal.handleImportJournal(file)
+              : undefined
+          }
           canExportJournal={journal.canExportJournal}
           journalSessionCount={journal.journalSessions.length}
-          onClearAllJournal={() => void journal.handleClearAllSessions()}
+          onClearAllJournal={
+            journal.journalLoaded
+              ? () => void journal.handleClearAllSessions()
+              : undefined
+          }
           readingSettings={reading.readingSettings}
           onReadingSettingsChange={handleDesktopReadingSettingsChange}
           featureToggles={featureToggles}
@@ -371,7 +416,11 @@ export default function Home() {
           reading.setReadingSettings((prev) => ({ ...prev, feedback }))
         }
         journalSessionCount={journal.journalSessions.length}
-        onClearAllJournal={() => void journal.handleClearAllSessions()}
+        onClearAllJournal={
+          journal.journalLoaded
+            ? () => void journal.handleClearAllSessions()
+            : undefined
+        }
         practiceDrawerOpen={
           featureToggles.prompts && practice.practiceDrawerOpen
         }
@@ -395,17 +444,32 @@ export default function Home() {
         onSessionTagChange={(id, tagIds) =>
           void journal.handleSessionTagChange(id, tagIds)
         }
-        onCreateJournalTag={journal.handleCreateJournalTag}
-        onUpdateJournalTag={journal.handleUpdateJournalTag}
-        onDeleteJournalTag={(id) => void journal.handleDeleteJournalTag(id)}
+        onCreateJournalTag={
+          journal.journalLoaded ? journal.handleCreateJournalTag : undefined
+        }
+        onUpdateJournalTag={
+          journal.journalLoaded ? journal.handleUpdateJournalTag : undefined
+        }
+        onDeleteJournalTag={
+          journal.journalLoaded
+            ? (id) => void journal.handleDeleteJournalTag(id)
+            : undefined
+        }
         onJournalTagFilterChange={journal.setActiveJournalTagId}
         onDeleteSession={(id) => void journal.handleDeleteSession(id)}
         onDownloadSession={(id) => void journal.handleDownloadSessionById(id)}
         onExportJournal={() => void journal.handleExportJournal()}
-        onImportJournal={(file) => void journal.handleImportJournal(file)}
+        onImportJournal={
+          journal.journalLoaded
+            ? (file) => void journal.handleImportJournal(file)
+            : undefined
+        }
         canExportJournal={journal.canExportJournal}
         saveDialogSession={journal.saveDialogSession}
         onSaveDialogClose={() => journal.setSaveDialogSession(null)}
+        exportParts={journal.exportParts}
+        onExportPartsClose={journal.closeExportParts}
+        onExportPart={journal.handleExportPart}
         practiceActiveSheetOpen={
           featureToggles.prompts && practice.practiceActiveSheetOpen
         }

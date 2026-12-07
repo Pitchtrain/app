@@ -12,6 +12,7 @@ import type { PitchTrackerState } from "~/audio/pitchDetector";
 import { createPitchTrackerState, detectPitch } from "~/audio/pitchDetector";
 import { flattenPitchSpikes } from "~/audio/flattenPitchSpikes";
 import { createMonoRecorder } from "~/audio/recording";
+import { createTraceSampler } from "~/audio/traceSampler";
 import { DEFAULT_RANGES } from "~/ranges";
 import type { PracticeView } from "../types";
 import type { Mode } from "../types";
@@ -46,7 +47,9 @@ export function usePitchRecording({
   setPracticeView,
   onActiveSessionChange,
 }: Args) {
+  // The live trace grows in place; the count re-renders without copying it per frame.
   const [samples, setSamples] = useState<PitchSample[]>([]);
+  const [, setSampleCount] = useState(0);
   const [mode, setMode] = useState<Mode>("idle");
   const [recordingSession, setRecordingSession] =
     useState<RecordingSession | null>(null);
@@ -66,6 +69,7 @@ export function usePitchRecording({
   const selectedRangeRef = useRef<VoiceRange>(DEFAULT_RANGES[1]);
   const detectorAlgorithmRef = useRef<DetectorAlgorithm>(detectorAlgorithm);
   const samplesRef = useRef<PitchSample[]>([]);
+  const traceSamplerRef = useRef(createTraceSampler());
   const recordingSessionRef = useRef<RecordingSession | null>(null);
   const readingModeDuringRecordingRef = useRef(false);
   const elapsedTimerRef = useRef<number | null>(null);
@@ -77,10 +81,6 @@ export function usePitchRecording({
   useEffect(() => {
     detectorAlgorithmRef.current = detectorAlgorithm;
   }, [detectorAlgorithm]);
-
-  useEffect(() => {
-    samplesRef.current = samples;
-  }, [samples]);
 
   useEffect(() => {
     recordingSessionRef.current = recordingSession;
@@ -206,7 +206,7 @@ export function usePitchRecording({
       engineRef.current = engine;
 
       trackerRef.current = createPitchTrackerState();
-      setSamples([]);
+      resetSamples();
       setReplayTimeMs(0);
       setElapsedMs(0);
       onActiveSessionChange(null);
@@ -349,7 +349,7 @@ export function usePitchRecording({
       URL.revokeObjectURL(recordingSession.audioUrl);
     }
     setRecordingSession(null);
-    setSamples([]);
+    resetSamples();
     setReplayTimeMs(0);
     setDurationMs(0);
     setElapsedMs(0);
@@ -378,7 +378,7 @@ export function usePitchRecording({
       createdAt: saved.createdAt,
       readingMode: false,
     });
-    setSamples([]);
+    resetSamples();
     setReplayTimeMs(0);
     setDurationMs(saved.durationMs);
     setElapsedMs(0);
@@ -402,10 +402,19 @@ export function usePitchRecording({
     setReplayTimeMs(timeMs);
   }
 
+  function resetSamples() {
+    const fresh: PitchSample[] = [];
+    samplesRef.current = fresh;
+    setSamples(fresh);
+    setSampleCount(0);
+    traceSamplerRef.current.reset();
+  }
+
   function tickAnalysis() {
     const engine = engineRef.current;
     if (!engine) return;
 
+    // Detect every frame so the tracker stays smooth; store at the fixed trace rate.
     engine.analyser.getFloatTimeDomainData(sampleBufferRef.current);
     const detection = detectPitch(
       sampleBufferRef.current,
@@ -414,13 +423,13 @@ export function usePitchRecording({
       trackerRef.current,
     );
     const timeMs = performance.now() - startedAtRef.current;
-    const sample = createPitchSample(
-      detection,
-      selectedRangeRef.current,
-      timeMs,
-    );
-
-    setSamples((previous) => [...previous, sample]);
+    if (traceSamplerRef.current.accept(timeMs)) {
+      const trace = samplesRef.current;
+      trace.push(
+        createPitchSample(detection, selectedRangeRef.current, timeMs),
+      );
+      setSampleCount(trace.length);
+    }
 
     frameRef.current = requestAnimationFrame(() => tickAnalysis());
   }

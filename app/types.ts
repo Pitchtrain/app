@@ -58,6 +58,15 @@ export type SavedSession = {
   tagIds: string[];
 };
 
+/** What the Journal list shows: a Session without its Recording or Pitch trace. */
+export type SessionSummary = Pick<
+  SavedSession,
+  "id" | "name" | "createdAt" | "durationMs" | "tagIds"
+> & {
+  audioSizeBytes: number;
+  sampleCount: number;
+};
+
 export type JournalTag = {
   id: string;
   label: string;

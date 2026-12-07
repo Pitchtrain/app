@@ -1,5 +1,5 @@
 import type {CSSProperties} from "react";
-import type {JournalTag, SavedSession} from "~/types";
+import type {JournalTag, SessionSummary} from "~/types";
 
 export const TAG_COLORS = [
     "#3e7c8e",
@@ -50,7 +50,7 @@ export function mergeImportedTags(
     return { tags, idRemap };
 }
 
-export function getTagSessionCounts(sessions: SavedSession[]) {
+export function getTagSessionCounts(sessions: Pick<SessionSummary, "tagIds">[]) {
     const counts = new Map<string, number>();
     for (const session of sessions) {
         for (const tagId of session.tagIds) {

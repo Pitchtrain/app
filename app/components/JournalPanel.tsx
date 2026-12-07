@@ -9,10 +9,11 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { JournalTag, SavedSession } from "../types";
+import type { JournalTag, SessionSummary } from "../types";
 import { Button } from "./ui/button";
 import { formatBytes, formatClockMs } from "../lib/format";
 import { getTagSessionCounts, tagPillStyle } from "../journal/tags";
+import { sessionSizeBytes } from "../journal/size";
 import { JournalTagPicker } from "./JournalTagPicker";
 import { JournalTagManager } from "./JournalTagManager";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -25,7 +26,7 @@ import {
 } from "./ui/dialog";
 
 type Props = {
-  sessions: SavedSession[];
+  sessions: SessionSummary[];
   tags: JournalTag[];
   activeSessionId?: string | null;
   activeTagId: string | null;
@@ -33,14 +34,15 @@ type Props = {
   onLoad: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onTagChange: (id: string, tagIds: string[]) => void;
-  onCreateTag: (label: string, color: string) => JournalTag | null;
-  onUpdateTag: (id: string, label: string, color: string) => void;
-  onDeleteTag: (id: string) => void;
+  onCreateTag?: (label: string, color: string) => JournalTag | null;
+  onUpdateTag?: (id: string, label: string, color: string) => void;
+  onDeleteTag?: (id: string) => void;
   onTagFilterChange: (tagId: string | null) => void;
   onDelete: (id: string) => void;
   onDownload: (id: string) => void;
   onExport: () => void;
-  onImport: (file: File) => void;
+  /** Missing while the Journal has not loaded; disables import. */
+  onImport?: (file: File) => void;
   canExport?: boolean;
 };
 
@@ -97,7 +99,7 @@ export function JournalPanel({
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 if (file) {
-                  onImport(file);
+                  onImport?.(file);
                 }
                 event.currentTarget.value = "";
               }}
@@ -109,6 +111,7 @@ export function JournalPanel({
                     size="sm"
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={!onImport}
                     className="h-8 w-full justify-center gap-1.5 rounded-full px-2 text-xs sm:px-3 lg:w-8 lg:px-0"
                     aria-label={t("journal.importJournal")}
                   >
@@ -175,25 +178,29 @@ export function JournalPanel({
               </span>
             </button>
           ))}
-          <Button
-            size="icon-sm"
-            variant="outline"
-            onClick={() => setTagManagerOpen(true)}
-            aria-label={t("journal.manageTags")}
-            className="size-8 shrink-0 rounded-full"
-          >
-            <SettingsIcon className="size-3.5" />
-          </Button>
+          {onUpdateTag && onDeleteTag && (
+            <Button
+              size="icon-sm"
+              variant="outline"
+              onClick={() => setTagManagerOpen(true)}
+              aria-label={t("journal.manageTags")}
+              className="size-8 shrink-0 rounded-full"
+            >
+              <SettingsIcon className="size-3.5" />
+            </Button>
+          )}
         </div>
       </div>
-      <JournalTagManager
-        open={tagManagerOpen}
-        onOpenChange={setTagManagerOpen}
-        tags={tags}
-        sessions={sessions}
-        onUpdateTag={onUpdateTag}
-        onDeleteTag={onDeleteTag}
-      />
+      {onUpdateTag && onDeleteTag && (
+        <JournalTagManager
+          open={tagManagerOpen}
+          onOpenChange={setTagManagerOpen}
+          tags={tags}
+          sessions={sessions}
+          onUpdateTag={onUpdateTag}
+          onDeleteTag={onDeleteTag}
+        />
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {sessions.length === 0 ? (
@@ -217,7 +224,7 @@ export function JournalPanel({
                     session={session}
                     tags={tags}
                     active={session.id === activeSessionId}
-                    audioSizeBytes={session.audioBlob.size}
+                    sizeBytes={sessionSizeBytes(session)}
                     onLoad={() => onLoad(session.id)}
                     onRename={(name) => onRename(session.id, name)}
                     onTagChange={(tagIds) => onTagChange(session.id, tagIds)}
@@ -239,7 +246,7 @@ function JournalRow({
   session,
   tags,
   active,
-  audioSizeBytes,
+  sizeBytes,
   onLoad,
   onRename,
   onTagChange,
@@ -247,14 +254,14 @@ function JournalRow({
   onDelete,
   onDownload,
 }: {
-  session: SavedSession;
+  session: SessionSummary;
   tags: JournalTag[];
   active: boolean;
-  audioSizeBytes: number;
+  sizeBytes: number;
   onLoad: () => void;
   onRename: (name: string) => void;
   onTagChange: (tagIds: string[]) => void;
-  onCreateTag: (label: string, color: string) => JournalTag | null;
+  onCreateTag?: (label: string, color: string) => JournalTag | null;
   onDelete: () => void;
   onDownload: () => void;
 }) {
@@ -300,7 +307,7 @@ function JournalRow({
             {session.name}
           </button>
           <p className="mt-0.5 truncate text-xs text-slate-500">
-            {dateLabel} · {formatClockMs(session.durationMs)} · {formatBytes(audioSizeBytes)}
+            {dateLabel} · {formatClockMs(session.durationMs)} · {formatBytes(sizeBytes)}
           </p>
           {sessionTags.length > 0 && (
             <div className="mt-1 flex gap-1 overflow-x-auto pb-0.5">
@@ -435,8 +442,8 @@ function JournalRow({
   );
 }
 
-function groupSessionsByDay(sessions: SavedSession[]) {
-  const groups: { key: string; date: Date; sessions: SavedSession[] }[] = [];
+function groupSessionsByDay(sessions: SessionSummary[]) {
+  const groups: { key: string; date: Date; sessions: SessionSummary[] }[] = [];
   for (const session of sessions) {
     const date = new Date(session.createdAt);
     const key = [
