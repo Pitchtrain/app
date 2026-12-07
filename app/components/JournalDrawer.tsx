@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { JournalTag, SavedSession } from "../types";
+import type { JournalTag, SessionSummary } from "../types";
 import {
   Drawer,
   DrawerContent,
@@ -12,7 +12,7 @@ import { JournalPanel } from "./JournalPanel";
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  sessions: SavedSession[];
+  sessions: SessionSummary[];
   tags: JournalTag[];
   activeSessionId?: string | null;
   activeTagId: string | null;

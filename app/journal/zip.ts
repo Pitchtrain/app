@@ -47,7 +47,7 @@ export function extensionForMimeType(mime: string): string {
 }
 
 export async function exportJournal(
-  sessions: SavedSession[],
+  sessions: Iterable<SavedSession> | AsyncIterable<SavedSession>,
   tags: JournalTag[] = [],
   reading?: ReadingArchive,
   practiceSets?: PracticeSet[],
@@ -60,11 +60,11 @@ export async function exportJournal(
   }
 
   const entries: ManifestEntry[] = [];
-  for (const session of sessions) {
+  for await (const session of sessions) {
     const ext = extensionForMimeType(session.audioMimeType);
     const audioFile = `${session.id}.${ext}`;
     const csvFile = `${session.id}.csv`;
-    audioDir.file(audioFile, session.audioBlob);
+    audioDir.file(audioFile, await session.audioBlob.arrayBuffer());
     samplesDir.file(csvFile, samplesToCSV(session.samples));
     entries.push({
       id: session.id,
@@ -97,14 +97,19 @@ export async function importJournal(file: Blob): Promise<{
   reading: ReadingArchive | null;
   practiceSets: PracticeSet[] | null;
 }> {
-  const zip = await JSZip.loadAsync(file);
+  // JSZip reads a Blob into an ArrayBuffer anyway; passing one also works outside browsers.
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const manifestEntry = zip.file("manifest.json");
   if (!manifestEntry) {
     throw new Error("manifest.json not found in archive.");
   }
   const manifestText = await manifestEntry.async("string");
   const manifest = JSON.parse(manifestText) as Manifest;
-  if (!manifest || typeof manifest !== "object" || !Array.isArray(manifest.sessions)) {
+  if (
+    !manifest ||
+    typeof manifest !== "object" ||
+    !Array.isArray(manifest.sessions)
+  ) {
     throw new Error("manifest.json is malformed.");
   }
 

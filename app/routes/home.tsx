@@ -149,7 +149,7 @@ export default function Home() {
     active: isReadingMode || isSentenceFeedbackActive,
   });
   const totalStorageBytes = journal.journalSessions.reduce(
-    (sum, session) => sum + session.audioBlob.size,
+    (sum, session) => sum + session.audioSizeBytes,
     0,
   );
 

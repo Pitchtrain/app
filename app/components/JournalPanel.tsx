@@ -9,7 +9,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { JournalTag, SavedSession } from "../types";
+import type { JournalTag, SessionSummary } from "../types";
 import { Button } from "./ui/button";
 import { formatBytes, formatClockMs } from "../lib/format";
 import { getTagSessionCounts, tagPillStyle } from "../journal/tags";
@@ -25,7 +25,7 @@ import {
 } from "./ui/dialog";
 
 type Props = {
-  sessions: SavedSession[];
+  sessions: SessionSummary[];
   tags: JournalTag[];
   activeSessionId?: string | null;
   activeTagId: string | null;
@@ -217,7 +217,7 @@ export function JournalPanel({
                     session={session}
                     tags={tags}
                     active={session.id === activeSessionId}
-                    audioSizeBytes={session.audioBlob.size}
+                    audioSizeBytes={session.audioSizeBytes}
                     onLoad={() => onLoad(session.id)}
                     onRename={(name) => onRename(session.id, name)}
                     onTagChange={(tagIds) => onTagChange(session.id, tagIds)}
@@ -247,7 +247,7 @@ function JournalRow({
   onDelete,
   onDownload,
 }: {
-  session: SavedSession;
+  session: SessionSummary;
   tags: JournalTag[];
   active: boolean;
   audioSizeBytes: number;
@@ -435,8 +435,8 @@ function JournalRow({
   );
 }
 
-function groupSessionsByDay(sessions: SavedSession[]) {
-  const groups: { key: string; date: Date; sessions: SavedSession[] }[] = [];
+function groupSessionsByDay(sessions: SessionSummary[]) {
+  const groups: { key: string; date: Date; sessions: SessionSummary[] }[] = [];
   for (const session of sessions) {
     const date = new Date(session.createdAt);
     const key = [

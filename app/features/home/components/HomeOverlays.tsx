@@ -4,7 +4,7 @@ import type {
   PracticeSet,
   ReadingFeedbackSettings,
   ReadingSettings,
-  SavedSession,
+  SessionSummary,
   VoiceRange,
 } from "~/types";
 import type { FeatureToggles } from "~/featureToggles";
@@ -47,7 +47,7 @@ type Props = {
   onPracticeSetsChange: (sets: PracticeSet[], activeSetIds: string[]) => void;
   journalDrawerOpen: boolean;
   onJournalDrawerOpenChange: (open: boolean) => void;
-  journalSessions: SavedSession[];
+  journalSessions: SessionSummary[];
   journalTags: JournalTag[];
   activeSessionId: string | null;
   activeJournalTagId: string | null;
@@ -64,7 +64,7 @@ type Props = {
   onExportJournal: () => void;
   onImportJournal: (file: File) => void;
   canExportJournal?: boolean;
-  saveDialogSession: SavedSession | null;
+  saveDialogSession: SessionSummary | null;
   onSaveDialogClose: () => void;
   practiceActiveSheetOpen: boolean;
   onPracticeActiveSheetOpenChange: (open: boolean) => void;

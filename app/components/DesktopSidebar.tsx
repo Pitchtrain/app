@@ -19,7 +19,7 @@ import type {
     PracticeSet,
     ReadingFeedbackSettings,
     ReadingSettings,
-    SavedSession,
+    SessionSummary,
     VoiceRange,
 } from "~/types";
 import {CUSTOM_RANGE_ID} from "~/ranges";
@@ -64,7 +64,7 @@ type Props = {
     onDetectorChange: (value: DetectorAlgorithm) => void;
     timelineWindowSeconds: number;
     onWindowChange: (value: number) => void;
-    journalSessions: SavedSession[];
+    journalSessions: SessionSummary[];
     journalTags: JournalTag[];
     activeSessionId?: string | null;
     activeJournalTagId: string | null;
@@ -197,7 +197,7 @@ export function DesktopSidebar({
                             tags={journalTags}
                             activeSessionId={activeSessionId}
                             activeTagId={activeJournalTagId}
-                            totalStorageBytes={journalSessions.reduce((sum, session) => sum + session.audioBlob.size, 0)}
+                            totalStorageBytes={journalSessions.reduce((sum, session) => sum + session.audioSizeBytes, 0)}
                             onLoad={onLoadSession}
                             onRename={onRenameSession}
                             onTagChange={onSessionTagChange}

@@ -4,10 +4,12 @@ import type { PitchSample, SavedSession } from "~/types";
 import {
   deleteTag,
   getSession,
+  iterateSessions,
   listSessionSummaries,
   putSession,
   updateSessionMetadata,
 } from "./db";
+import { exportJournal, importJournal } from "./zip";
 
 function sample(timeMs: number): PitchSample {
   return {
@@ -125,5 +127,31 @@ describe("journal storage", () => {
     const summaries = await listSessionSummaries();
     expect(summaries.map((s) => s.tagIds)).toEqual([["t2"], ["t2"]]);
     expect((await getSession("a"))?.audioBlob.size).toBe(10);
+  });
+});
+
+describe("journal export round trip", () => {
+  it("exports Sessions read from storage and imports them unchanged", async () => {
+    const a = makeSession("a", 1000);
+    const b = { ...makeSession("bb", 2000), tagIds: [] };
+    await putSession(b);
+    await putSession(a);
+    const tags = [{ id: "t1", label: "warmup", color: "#f00", createdAt: 1 }];
+
+    const zip = await exportJournal(iterateSessions(), tags);
+    const imported = await importJournal(zip);
+
+    expect(imported.tags).toEqual(tags);
+    const withoutAudio = ({ audioBlob: _, ...rest }: SavedSession) => rest;
+    expect(imported.sessions.map(withoutAudio)).toEqual(
+      [a, b].map(withoutAudio),
+    );
+    for (const [i, original] of [a, b].entries()) {
+      const blob = imported.sessions[i].audioBlob;
+      expect(blob.type).toBe(original.audioMimeType);
+      expect(new Uint8Array(await blob.arrayBuffer())).toEqual(
+        new Uint8Array(await original.audioBlob.arrayBuffer()),
+      );
+    }
   });
 });

@@ -8,6 +8,7 @@ import type {
   ReadingSettings,
   RecordingSession,
   SavedSession,
+  SessionSummary,
 } from "~/types";
 import { buildReadingArchive, mergeReadingArchive } from "~/reading";
 import { buildPracticeArchive, mergePracticeSets } from "~/practice";
@@ -23,10 +24,13 @@ import {
   deleteSession,
   deleteTag,
   getSession,
-  listSessions,
+  iterateSessions,
+  listSessionSummaries,
   listTags,
   putSession,
   putTag,
+  summarizeSession,
+  updateSessionMetadata,
 } from "~/journal/db";
 import {
   exportJournal,
@@ -64,18 +68,18 @@ export function useJournalLibrary({
   practiceSettings,
   setPracticeSettings,
 }: Args) {
-  const [journalSessions, setJournalSessions] = useState<SavedSession[]>([]);
+  const [journalSessions, setJournalSessions] = useState<SessionSummary[]>([]);
   const [journalTags, setJournalTags] = useState<JournalTag[]>([]);
   const [journalDrawerOpen, setJournalDrawerOpen] = useState(false);
   const [saveDialogSession, setSaveDialogSession] =
-    useState<SavedSession | null>(null);
+    useState<SessionSummary | null>(null);
   const [activeJournalTagId, setActiveJournalTagId] = useState<string | null>(
     null,
   );
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([listSessions(), listTags()])
+    void Promise.all([listSessionSummaries(), listTags()])
       .then(([sessions, tags]) => {
         if (!cancelled) {
           setJournalSessions(sessions);
@@ -135,8 +139,9 @@ export function useJournalLibrary({
         tagIds,
       };
       await putSession(saved);
-      setJournalSessions((prev) => [saved, ...prev]);
-      setSaveDialogSession(saved);
+      const summary = summarizeSession(saved);
+      setJournalSessions((prev) => [summary, ...prev]);
+      setSaveDialogSession(summary);
       setActiveSessionId(saved.id);
     } catch (error) {
       console.error(error);
@@ -164,13 +169,13 @@ export function useJournalLibrary({
     const existing = journalSessions.find((s) => s.id === id);
     if (!existing) return;
     const uniqueTagIds = [...new Set(tagIds)];
-    const updated: SavedSession = { ...existing, tagIds: uniqueTagIds };
+    const updated: SessionSummary = { ...existing, tagIds: uniqueTagIds };
     setJournalSessions((prev) => prev.map((s) => (s.id === id ? updated : s)));
     setSaveDialogSession((current) =>
       current && current.id === id ? updated : current,
     );
     try {
-      await putSession(updated);
+      await updateSessionMetadata(id, { tagIds: uniqueTagIds });
     } catch (error) {
       console.error(error);
       setJournalSessions((prev) =>
@@ -199,7 +204,9 @@ export function useJournalLibrary({
     }
     if (existing.label === trimmed && existing.color === color) return;
     const updated: JournalTag = { ...existing, label: trimmed, color };
-    setJournalTags((prev) => prev.map((tag) => (tag.id === id ? updated : tag)));
+    setJournalTags((prev) =>
+      prev.map((tag) => (tag.id === id ? updated : tag)),
+    );
     void putTag(updated).catch((error) => {
       console.error(error);
       setJournalTags((prev) =>
@@ -248,9 +255,8 @@ export function useJournalLibrary({
   async function handleRenameSession(id: string, name: string) {
     const existing = journalSessions.find((s) => s.id === id);
     if (!existing) return;
-    const updated: SavedSession = { ...existing, name };
     try {
-      await putSession(updated);
+      const updated = await updateSessionMetadata(id, { name });
       setJournalSessions((prev) =>
         prev.map((s) => (s.id === id ? updated : s)),
       );
@@ -275,13 +281,17 @@ export function useJournalLibrary({
   }
 
   async function handleDownloadSessionById(id: string) {
-    const existing = journalSessions.find((s) => s.id === id);
-    if (existing) {
-      downloadSession(existing);
-      return;
+    try {
+      const fetched = await getSession(id);
+      if (!fetched) {
+        toast.error(t("journal.sessionNotFound"));
+        return;
+      }
+      downloadSession(fetched);
+    } catch (error) {
+      console.error(error);
+      toast.error(t("journal.couldNotLoadSession"));
     }
-    const fetched = await getSession(id);
-    if (fetched) downloadSession(fetched);
   }
 
   async function handleExportJournal() {
@@ -298,7 +308,7 @@ export function useJournalLibrary({
       return;
     try {
       const blob = await exportJournal(
-        journalSessions,
+        iterateSessions(),
         journalTags,
         reading,
         practiceSets,
@@ -368,7 +378,7 @@ export function useJournalLibrary({
       await bulkPutTags(newTags);
       await bulkPut(remappedSessions);
       const [mergedSessions, mergedTags] = await Promise.all([
-        listSessions(),
+        listSessionSummaries(),
         listTags(),
       ]);
       setJournalSessions(mergedSessions);

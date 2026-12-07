@@ -28,25 +28,6 @@ function isBrowser() {
   return typeof window !== "undefined" && typeof indexedDB !== "undefined";
 }
 
-export async function listSessions(): Promise<SavedSession[]> {
-  if (!isBrowser()) return [];
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(SESSIONS_STORE, "readonly");
-    const store = tx.objectStore(SESSIONS_STORE);
-    const request = store.getAll();
-    request.onsuccess = () => {
-      const items = (request.result as (DbSession | SavedSession)[]).map(
-        dbToSession,
-      );
-      items.sort((a, b) => b.createdAt - a.createdAt);
-      resolve(items);
-    };
-    request.onerror = () => reject(request.error);
-    tx.oncomplete = () => db.close();
-  });
-}
-
 /** Reads Sessions one record at a time and keeps only their summaries. */
 export async function listSessionSummaries(): Promise<SessionSummary[]> {
   if (!isBrowser()) return [];
@@ -65,6 +46,29 @@ export async function listSessionSummaries(): Promise<SessionSummary[]> {
       items.push(summarizeRecord(cursor.value as DbSession | SavedSession));
       cursor.continue();
     };
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
+/** Yields full Sessions oldest first, reading one record at a time. */
+export async function* iterateSessions(): AsyncGenerator<SavedSession> {
+  for (const id of await listSessionIds()) {
+    const session = await getSession(id);
+    if (session) yield session;
+  }
+}
+
+async function listSessionIds(): Promise<string[]> {
+  if (!isBrowser()) return [];
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SESSIONS_STORE, "readonly");
+    const request = tx
+      .objectStore(SESSIONS_STORE)
+      .index("createdAt")
+      .getAllKeys();
+    request.onsuccess = () => resolve(request.result as string[]);
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
   });
