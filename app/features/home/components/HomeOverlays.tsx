@@ -12,7 +12,10 @@ import { SettingsDrawer } from "~/components/SettingsDrawer";
 import { PracticeSetsDrawer } from "~/components/PracticeSetsDrawer";
 import { JournalDrawer } from "~/components/JournalDrawer";
 import { JournalSaveDialog } from "~/components/JournalSaveDialog";
-import { JournalExportPartsDialog } from "~/components/JournalExportPartsDialog";
+import {
+  JournalExportPartsDialog,
+  type PendingShare,
+} from "~/components/JournalExportPartsDialog";
 import type { JournalPart } from "~/journal/parts";
 import { PracticeActiveSheet } from "~/components/PracticeActiveSheet";
 import { ReadingOptionsDrawer } from "~/components/ReadingOptionsDrawer";
@@ -57,9 +60,9 @@ type Props = {
   onLoadSession: (id: string) => void;
   onRenameSession: (id: string, name: string) => void;
   onSessionTagChange: (id: string, tagIds: string[]) => void;
-  onCreateJournalTag: (label: string, color: string) => JournalTag | null;
-  onUpdateJournalTag: (id: string, label: string, color: string) => void;
-  onDeleteJournalTag: (id: string) => void;
+  onCreateJournalTag?: (label: string, color: string) => JournalTag | null;
+  onUpdateJournalTag?: (id: string, label: string, color: string) => void;
+  onDeleteJournalTag?: (id: string) => void;
   onJournalTagFilterChange: (tagId: string | null) => void;
   onDeleteSession: (id: string) => void;
   onDownloadSession: (id: string) => void;
@@ -71,7 +74,7 @@ type Props = {
   onSaveDialogClose: () => void;
   exportParts: JournalPart[] | null;
   onExportPartsClose: () => void;
-  onExportPart: (index: number) => Promise<void>;
+  onExportPart: (index: number) => Promise<PendingShare | null>;
   practiceActiveSheetOpen: boolean;
   onPracticeActiveSheetOpenChange: (open: boolean) => void;
   onTogglePracticeSet: (id: string) => void;

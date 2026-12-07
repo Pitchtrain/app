@@ -350,9 +350,17 @@ export default function Home() {
           onSessionTagChange={(id, tagIds) =>
             void journal.handleSessionTagChange(id, tagIds)
           }
-          onCreateJournalTag={journal.handleCreateJournalTag}
-          onUpdateJournalTag={journal.handleUpdateJournalTag}
-          onDeleteJournalTag={(id) => void journal.handleDeleteJournalTag(id)}
+          onCreateJournalTag={
+            journal.journalLoaded ? journal.handleCreateJournalTag : undefined
+          }
+          onUpdateJournalTag={
+            journal.journalLoaded ? journal.handleUpdateJournalTag : undefined
+          }
+          onDeleteJournalTag={
+            journal.journalLoaded
+              ? (id) => void journal.handleDeleteJournalTag(id)
+              : undefined
+          }
           onJournalTagFilterChange={journal.setActiveJournalTagId}
           onDeleteSession={(id) => void journal.handleDeleteSession(id)}
           onDownloadSession={(id) => void journal.handleDownloadSessionById(id)}
@@ -431,9 +439,17 @@ export default function Home() {
         onSessionTagChange={(id, tagIds) =>
           void journal.handleSessionTagChange(id, tagIds)
         }
-        onCreateJournalTag={journal.handleCreateJournalTag}
-        onUpdateJournalTag={journal.handleUpdateJournalTag}
-        onDeleteJournalTag={(id) => void journal.handleDeleteJournalTag(id)}
+        onCreateJournalTag={
+          journal.journalLoaded ? journal.handleCreateJournalTag : undefined
+        }
+        onUpdateJournalTag={
+          journal.journalLoaded ? journal.handleUpdateJournalTag : undefined
+        }
+        onDeleteJournalTag={
+          journal.journalLoaded
+            ? (id) => void journal.handleDeleteJournalTag(id)
+            : undefined
+        }
         onJournalTagFilterChange={journal.setActiveJournalTagId}
         onDeleteSession={(id) => void journal.handleDeleteSession(id)}
         onDownloadSession={(id) => void journal.handleDownloadSessionById(id)}

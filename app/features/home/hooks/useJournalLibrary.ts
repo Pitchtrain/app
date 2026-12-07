@@ -42,6 +42,7 @@ import {
   UnsupportedJournalVersionError,
 } from "~/journal/zip";
 import { deliverFile } from "~/lib/share";
+import type { PendingShare } from "~/components/JournalExportPartsDialog";
 import {
   createJournalTag,
   READING_SESSION_TAG_COLOR,
@@ -164,6 +165,7 @@ export function useJournalLibrary({
   }
 
   function handleCreateJournalTag(label: string, color: string) {
+    if (!journalLoaded) return null;
     const existing = journalTags.find(
       (tag) => tag.label.trim().toLowerCase() === label.trim().toLowerCase(),
     );
@@ -204,7 +206,7 @@ export function useJournalLibrary({
 
   function handleUpdateJournalTag(id: string, label: string, color: string) {
     const trimmed = label.trim();
-    if (!trimmed) return;
+    if (!trimmed || !journalLoaded) return;
     const existing = journalTags.find((tag) => tag.id === id);
     if (!existing) return;
     const duplicate = journalTags.find(
@@ -231,6 +233,7 @@ export function useJournalLibrary({
   }
 
   async function handleDeleteJournalTag(id: string) {
+    if (!journalLoaded) return;
     const prevTags = journalTags;
     const prevSessions = journalSessions;
     setJournalTags((prev) => prev.filter((tag) => tag.id !== id));
@@ -295,22 +298,28 @@ export function useJournalLibrary({
   }
 
   async function handleDownloadSessionById(id: string) {
+    let fetched: SavedSession | null;
     try {
-      const fetched = await getSession(id);
-      if (!fetched) {
-        toast.error(t("journal.sessionNotFound"));
-        return;
-      }
-      const safeName =
-        fetched.name.replace(/[^a-z0-9\-_.]+/gi, "_") || "session";
-      const extension = extensionForMimeType(fetched.audioMimeType);
+      fetched = await getSession(id);
+    } catch (error) {
+      console.error(error);
+      toast.error(t("journal.couldNotLoadSession"));
+      return;
+    }
+    if (!fetched) {
+      toast.error(t("journal.sessionNotFound"));
+      return;
+    }
+    const safeName = fetched.name.replace(/[^a-z0-9\-_.]+/gi, "_") || "session";
+    const extension = extensionForMimeType(fetched.audioMimeType);
+    try {
       await deliver(
         new Blob([fetched.audioBlob], { type: fetched.audioMimeType }),
         `${safeName}.${extension}`,
       );
     } catch (error) {
       console.error(error);
-      toast.error(t("journal.couldNotLoadSession"));
+      toast.error(t("journal.couldNotDeliverFile"));
     }
   }
 
@@ -374,9 +383,13 @@ export function useJournalLibrary({
     }
   }
 
-  /** Builds one Part from storage and hands it to the user; each Part carries the full manifest. */
-  async function handleExportPart(index: number) {
-    if (!exportParts) return;
+  /**
+   * Builds one Part from storage and hands it to the user; each Part carries the full manifest.
+   * Returns a Share action when the tap that started it has expired: the Parts dialog shows it
+   * in the Part's row, since a toast outside the modal dialog cannot be tapped.
+   */
+  async function handleExportPart(index: number): Promise<PendingShare | null> {
+    if (!exportParts) return null;
     const part = exportParts[index];
     const { reading, practiceSets } = exportArchives();
     try {
@@ -387,13 +400,23 @@ export function useJournalLibrary({
         practiceSets,
       );
       const stamp = new Date().toISOString().slice(0, 10);
-      await deliver(
-        blob,
-        `pitchtrain-journal-${stamp}-part-${index + 1}-of-${exportParts.length}.zip`,
-      );
+      const filename = `pitchtrain-journal-${stamp}-part-${index + 1}-of-${exportParts.length}.zip`;
+      const share: PendingShare = async () => {
+        try {
+          return (await deliverFile(blob, filename)) === "blocked"
+            ? share
+            : null;
+        } catch (error) {
+          console.error(error);
+          toast.error(t("journal.couldNotExport"));
+          return null;
+        }
+      };
+      return await share();
     } catch (error) {
       console.error(error);
       toast.error(t("journal.couldNotExport"));
+      return null;
     }
   }
 

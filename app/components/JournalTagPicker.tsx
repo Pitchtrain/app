@@ -9,7 +9,7 @@ type Props = {
   tags: JournalTag[];
   selectedTagIds: string[];
   onChange: (tagIds: string[]) => void;
-  onCreateTag: (label: string, color: string) => JournalTag | null;
+  onCreateTag?: (label: string, color: string) => JournalTag | null;
 };
 
 export function JournalTagPicker({
@@ -32,7 +32,7 @@ export function JournalTagPicker({
 
   function createTag() {
     const trimmed = label.trim();
-    if (!trimmed) return;
+    if (!trimmed || !onCreateTag) return;
     const tag = onCreateTag(trimmed, color);
     if (!tag) return;
     setLabel("");
@@ -66,54 +66,56 @@ export function JournalTagPicker({
         )}
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2">
-        <div className="flex gap-2">
-          <input
-            value={label}
-            onChange={(event) => setLabel(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                createTag();
-              }
-            }}
-            placeholder={t("journal.newTagPlaceholder")}
-            className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-sm font-normal normal-case tracking-normal text-slate-800 outline-none focus:border-sea"
-          />
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            onClick={createTag}
-            disabled={!label.trim()}
-            aria-label={t("journal.createTag")}
-          >
-            <PlusIcon className="size-4" />
-          </Button>
+      {onCreateTag && (
+        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2">
+          <div className="flex gap-2">
+            <input
+              value={label}
+              onChange={(event) => setLabel(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  createTag();
+                }
+              }}
+              placeholder={t("journal.newTagPlaceholder")}
+              className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-sm font-normal normal-case tracking-normal text-slate-800 outline-none focus:border-sea"
+            />
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="outline"
+              onClick={createTag}
+              disabled={!label.trim()}
+              aria-label={t("journal.createTag")}
+            >
+              <PlusIcon className="size-4" />
+            </Button>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2 px-0.5 py-1">
+            {TAG_COLORS.map((tagColor) => {
+              const selected = color === tagColor;
+              return (
+                <button
+                  key={tagColor}
+                  type="button"
+                  onClick={() => setColor(tagColor)}
+                  className={`grid size-7 shrink-0 place-items-center rounded-full ring-1 ring-inset ring-black/10 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-sea ${
+                    selected
+                      ? "outline outline-2 outline-offset-2 outline-sea"
+                      : ""
+                  }`}
+                  style={{ backgroundColor: tagColor }}
+                  aria-label={t("journal.selectTagColor")}
+                  aria-pressed={selected}
+                >
+                  {selected && <CheckIcon className="size-4 text-white" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className="mt-2 flex flex-wrap gap-2 px-0.5 py-1">
-          {TAG_COLORS.map((tagColor) => {
-            const selected = color === tagColor;
-            return (
-              <button
-                key={tagColor}
-                type="button"
-                onClick={() => setColor(tagColor)}
-                className={`grid size-7 shrink-0 place-items-center rounded-full ring-1 ring-inset ring-black/10 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-sea ${
-                  selected
-                    ? "outline outline-2 outline-offset-2 outline-sea"
-                    : ""
-                }`}
-                style={{ backgroundColor: tagColor }}
-                aria-label={t("journal.selectTagColor")}
-                aria-pressed={selected}
-              >
-                {selected && <CheckIcon className="size-4 text-white" />}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

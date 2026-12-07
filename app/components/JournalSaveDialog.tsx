@@ -20,7 +20,7 @@ type Props = {
   onRename: (id: string, name: string) => void;
   onDownload: (id: string) => void;
   onTagChange: (id: string, tagIds: string[]) => void;
-  onCreateTag: (label: string, color: string) => JournalTag | null;
+  onCreateTag?: (label: string, color: string) => JournalTag | null;
 };
 
 export function JournalSaveDialog({

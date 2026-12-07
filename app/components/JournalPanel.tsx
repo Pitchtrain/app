@@ -34,9 +34,9 @@ type Props = {
   onLoad: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onTagChange: (id: string, tagIds: string[]) => void;
-  onCreateTag: (label: string, color: string) => JournalTag | null;
-  onUpdateTag: (id: string, label: string, color: string) => void;
-  onDeleteTag: (id: string) => void;
+  onCreateTag?: (label: string, color: string) => JournalTag | null;
+  onUpdateTag?: (id: string, label: string, color: string) => void;
+  onDeleteTag?: (id: string) => void;
   onTagFilterChange: (tagId: string | null) => void;
   onDelete: (id: string) => void;
   onDownload: (id: string) => void;
@@ -178,25 +178,29 @@ export function JournalPanel({
               </span>
             </button>
           ))}
-          <Button
-            size="icon-sm"
-            variant="outline"
-            onClick={() => setTagManagerOpen(true)}
-            aria-label={t("journal.manageTags")}
-            className="size-8 shrink-0 rounded-full"
-          >
-            <SettingsIcon className="size-3.5" />
-          </Button>
+          {onUpdateTag && onDeleteTag && (
+            <Button
+              size="icon-sm"
+              variant="outline"
+              onClick={() => setTagManagerOpen(true)}
+              aria-label={t("journal.manageTags")}
+              className="size-8 shrink-0 rounded-full"
+            >
+              <SettingsIcon className="size-3.5" />
+            </Button>
+          )}
         </div>
       </div>
-      <JournalTagManager
-        open={tagManagerOpen}
-        onOpenChange={setTagManagerOpen}
-        tags={tags}
-        sessions={sessions}
-        onUpdateTag={onUpdateTag}
-        onDeleteTag={onDeleteTag}
-      />
+      {onUpdateTag && onDeleteTag && (
+        <JournalTagManager
+          open={tagManagerOpen}
+          onOpenChange={setTagManagerOpen}
+          tags={tags}
+          sessions={sessions}
+          onUpdateTag={onUpdateTag}
+          onDeleteTag={onDeleteTag}
+        />
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {sessions.length === 0 ? (
@@ -257,7 +261,7 @@ function JournalRow({
   onLoad: () => void;
   onRename: (name: string) => void;
   onTagChange: (tagIds: string[]) => void;
-  onCreateTag: (label: string, color: string) => JournalTag | null;
+  onCreateTag?: (label: string, color: string) => JournalTag | null;
   onDelete: () => void;
   onDownload: () => void;
 }) {
