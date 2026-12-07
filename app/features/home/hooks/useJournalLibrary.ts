@@ -34,7 +34,7 @@ import { loadJournal } from "~/journal/load";
 import {
   beginJournalLoad,
   endJournalLoad,
-  requestPersistentStorage,
+  ensurePersistentStorage,
 } from "~/journal/storage";
 import { saveImportedJournal } from "~/journal/import";
 import { planJournalParts, type JournalPart } from "~/journal/parts";
@@ -92,6 +92,10 @@ export function useJournalLibrary({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const journalLoaded = journalLoadState === "loaded";
   const [journalLoadInterrupted, setJournalLoadInterrupted] = useState(false);
+
+  useEffect(() => {
+    void ensurePersistentStorage();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -160,7 +164,7 @@ export function useJournalLibrary({
         tagIds,
       };
       await putSession(saved);
-      void requestPersistentStorage();
+      void ensurePersistentStorage({ onSave: true });
       const summary = summarizeSession(saved);
       setJournalSessions((prev) => [summary, ...prev]);
       setSaveDialogSession(summary);

@@ -151,6 +151,8 @@
     "language": "Language",
     "restartTour": "Restart welcome tour",
     "clearData": "Clear data",
+    "storagePersistent": "Storage: kept by the browser",
+    "storageBestEffort": "Storage: the browser may clear it when space runs low. Install the app to make it likelier to be kept.",
     "clearDataAction": "Clear",
     "rangeWithHz": "{{label}} ({{minHz}}-{{maxHz}} Hz)",
     "features": {

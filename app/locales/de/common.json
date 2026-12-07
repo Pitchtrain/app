@@ -151,6 +151,8 @@
     "language": "Sprache",
     "restartTour": "Tour neu starten",
     "clearData": "Daten löschen",
+    "storagePersistent": "Speicher: wird vom Browser behalten",
+    "storageBestEffort": "Speicher: Der Browser kann ihn löschen, wenn der Platz knapp wird. Installiere die App, damit er eher behalten wird.",
     "clearDataAction": "Löschen",
     "rangeWithHz": "{{label}} ({{minHz}}-{{maxHz}} Hz)",
     "features": {
