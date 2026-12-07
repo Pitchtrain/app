@@ -31,7 +31,11 @@ import {
   updateSessionMetadata,
 } from "~/journal/db";
 import { loadJournal } from "~/journal/load";
-import { requestPersistentStorage } from "~/journal/storage";
+import {
+  beginJournalLoad,
+  endJournalLoad,
+  requestPersistentStorage,
+} from "~/journal/storage";
 import { saveImportedJournal } from "~/journal/import";
 import { planJournalParts, type JournalPart } from "~/journal/parts";
 import {
@@ -87,18 +91,24 @@ export function useJournalLibrary({
   >("loading");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const journalLoaded = journalLoadState === "loaded";
+  const [journalLoadInterrupted, setJournalLoadInterrupted] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setJournalLoadState("loading");
+    if (beginJournalLoad()) setJournalLoadInterrupted(true);
     void loadJournal().then(({ sessions, tags, loaded, blocked }) => {
       if (cancelled) return;
+      endJournalLoad();
       if (sessions) setJournalSessions(sessions);
       if (tags) setJournalTags(tags);
       setJournalLoadState(loaded ? "loaded" : blocked ? "blocked" : "failed");
+      if (loaded) setJournalLoadInterrupted(false);
     });
     return () => {
       cancelled = true;
+      // An abandoned load (StrictMode remount, retry) is not a crash.
+      endJournalLoad();
     };
   }, [loadAttempt]);
 
@@ -505,6 +515,8 @@ export function useJournalLibrary({
       journalLoadState === "failed" || journalLoadState === "blocked",
     journalUpgradeBlocked: journalLoadState === "blocked",
     retryJournalLoad,
+    journalLoadInterrupted,
+    dismissJournalLoadInterrupted: () => setJournalLoadInterrupted(false),
     canExportJournal,
     journalSessions,
     journalTags,

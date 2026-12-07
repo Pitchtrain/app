@@ -328,6 +328,8 @@
     "retryLoad": "Retry",
     "upgradeBlocked": "Close other Pitchtrain tabs to update your journal.",
     "upgradeBlockedHint": "Another open tab still uses the old journal storage. Close it, then tap Retry.",
+    "loadInterrupted": "The journal is large and loading was interrupted.",
+    "loadInterruptedHint": "It is loading again. Once it's open, export a backup.",
     "storageSoftTitle": "Your journal is {{size}}.",
     "storageSoftHint": "It lives only on this device. Export a backup now and then so you don't lose it.",
     "storageHardTitle": "Storage almost full.",

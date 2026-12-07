@@ -6,7 +6,7 @@ function browserStorage(): Partial<StorageManager> | undefined {
   return typeof navigator === "undefined" ? undefined : navigator.storage;
 }
 
-function browserFlags(): FlagStore | undefined {
+function browserFlags(): Storage | undefined {
   try {
     return typeof window === "undefined" ? undefined : window.localStorage;
   } catch {
@@ -105,5 +105,34 @@ export function saveWarningDismissedAt(
     );
   } catch {
     // Without storage the warning just returns next visit.
+  }
+}
+
+type MarkerStore = FlagStore & Pick<Storage, "removeItem">;
+
+/**
+ * Marks a Journal load as started. Returns true when the previous load never
+ * finished: iOS killing the page under memory pressure throws no error.
+ */
+export function beginJournalLoad(
+  flags: MarkerStore | undefined = browserFlags(),
+): boolean {
+  try {
+    const interrupted = flags?.getItem(STORAGE_KEYS.journalLoadStarted) != null;
+    flags?.setItem(STORAGE_KEYS.journalLoadStarted, "1");
+    return interrupted;
+  } catch {
+    return false;
+  }
+}
+
+/** Clears the marker once a load finished, whether it succeeded or failed. */
+export function endJournalLoad(
+  flags: MarkerStore | undefined = browserFlags(),
+) {
+  try {
+    flags?.removeItem(STORAGE_KEYS.journalLoadStarted);
+  } catch {
+    // Without storage no interrupted load can be detected.
   }
 }

@@ -328,6 +328,8 @@
     "retryLoad": "Erneut versuchen",
     "upgradeBlocked": "Schließe andere Pitchtrain-Tabs, um dein Tagebuch zu aktualisieren.",
     "upgradeBlockedHint": "Ein anderer offener Tab nutzt noch den alten Tagebuch-Speicher. Schließe ihn und tippe dann auf Erneut versuchen.",
+    "loadInterrupted": "Das Tagebuch ist groß und das Laden wurde unterbrochen.",
+    "loadInterruptedHint": "Es wird erneut geladen. Exportiere eine Sicherung, sobald es offen ist.",
     "storageSoftTitle": "Dein Tagebuch ist {{size}} groß.",
     "storageSoftHint": "Es liegt nur auf diesem Gerät. Exportiere ab und zu eine Sicherung, damit nichts verloren geht.",
     "storageHardTitle": "Speicher fast voll.",
