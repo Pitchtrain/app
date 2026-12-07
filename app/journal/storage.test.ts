@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  beginJournalLoad,
+  endJournalLoad,
   getStorageWarning,
   loadWarningDismissedAt,
   readStorageEstimate,
@@ -134,5 +136,40 @@ describe("warning dismissal", () => {
     const store = memoryStore();
     store.setItem("pitchtrain:storage-warning-dismissed-at", "soon");
     expect(loadWarningDismissedAt(store)).toBeNull();
+  });
+});
+
+describe("Journal load marker", () => {
+  function store() {
+    const values = new Map<string, string>();
+    return {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    };
+  }
+
+  it("reports nothing on the first load", () => {
+    expect(beginJournalLoad(store())).toBe(false);
+  });
+
+  it("reports an interrupted load when the previous one never finished", () => {
+    const flags = store();
+    beginJournalLoad(flags);
+
+    expect(beginJournalLoad(flags)).toBe(true);
+  });
+
+  it("reports nothing after the previous load finished", () => {
+    const flags = store();
+    beginJournalLoad(flags);
+    endJournalLoad(flags);
+
+    expect(beginJournalLoad(flags)).toBe(false);
+  });
+
+  it("reports nothing without storage", () => {
+    expect(beginJournalLoad(undefined)).toBe(false);
+    expect(() => endJournalLoad(undefined)).not.toThrow();
   });
 });

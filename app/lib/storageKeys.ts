@@ -6,6 +6,7 @@ function buildKey(namespace: string, suffix: string) {
 
 export const STORAGE_KEYS = {
   featureToggles: buildKey(CURRENT_NAMESPACE, "feature-toggles"),
+  journalLoadStarted: buildKey(CURRENT_NAMESPACE, "journal-load-started"),
   language: buildKey(CURRENT_NAMESPACE, "language"),
   libraryFilters: buildKey(CURRENT_NAMESPACE, "library-filters"),
   onboardingCompleted: buildKey(CURRENT_NAMESPACE, "onboarding-completed"),

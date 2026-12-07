@@ -20,7 +20,10 @@ import {
 import { pageMeta } from "~/lib/seo";
 import { type ChartMode } from "~/components/PitchTimelineChart";
 import { TopBar } from "~/components/TopBar";
-import { JournalLoadErrorBanner } from "~/components/JournalLoadErrorBanner";
+import {
+  JournalLoadErrorBanner,
+  JournalLoadInterruptedBanner,
+} from "~/components/JournalLoadErrorBanner";
 import { JournalStorageWarningBanner } from "~/components/JournalStorageWarningBanner";
 import { type DesktopPanel, DesktopSidebar } from "~/components/DesktopSidebar";
 import { useRangeSettingsState } from "~/features/home/hooks/useRangeSettingsState";
@@ -267,6 +270,11 @@ export default function Home() {
           )}
           {featureToggles.journal && journal.journalLoadFailed ? (
             <JournalLoadErrorBanner onRetry={journal.retryJournalLoad} />
+          ) : null}
+          {featureToggles.journal && journal.journalLoadInterrupted ? (
+            <JournalLoadInterruptedBanner
+              onDismiss={journal.dismissJournalLoadInterrupted}
+            />
           ) : null}
           {storageWarning.warning ? (
             <JournalStorageWarningBanner

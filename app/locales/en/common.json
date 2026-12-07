@@ -326,6 +326,8 @@
     "couldNotLoad": "Could not load journal.",
     "loadFailedHint": "Saving, import, export and clearing are paused until it loads. Live pitch tracking still works.",
     "retryLoad": "Retry",
+    "loadInterrupted": "The journal is large and loading was interrupted.",
+    "loadInterruptedHint": "It is loading again. Once it's open, export a backup.",
     "storageSoftTitle": "Your journal is {{size}}.",
     "storageSoftHint": "It lives only on this device. Export a backup now and then so you don't lose it.",
     "storageHardTitle": "Storage almost full.",
