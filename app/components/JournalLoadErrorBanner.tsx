@@ -2,7 +2,14 @@ import { TriangleAlertIcon, XIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 
-export function JournalLoadErrorBanner({ onRetry }: { onRetry: () => void }) {
+export function JournalLoadErrorBanner({
+  blocked,
+  onRetry,
+}: {
+  /** A storage upgrade waits for other tabs to close. */
+  blocked: boolean;
+  onRetry: () => void;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -12,8 +19,12 @@ export function JournalLoadErrorBanner({ onRetry }: { onRetry: () => void }) {
     >
       <TriangleAlertIcon className="size-4 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{t("journal.couldNotLoad")}</p>
-        <p className="text-xs">{t("journal.loadFailedHint")}</p>
+        <p className="font-medium">
+          {t(blocked ? "journal.upgradeBlocked" : "journal.couldNotLoad")}
+        </p>
+        <p className="text-xs">
+          {t(blocked ? "journal.upgradeBlockedHint" : "journal.loadFailedHint")}
+        </p>
       </div>
       <Button size="sm" variant="outline" onClick={onRetry}>
         {t("journal.retryLoad")}

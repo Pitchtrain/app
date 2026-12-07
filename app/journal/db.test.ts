@@ -1,7 +1,10 @@
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PitchSample, SavedSession } from "~/types";
 import {
+  JournalUpgradeBlockedError,
+  clearSessions,
+  deleteSession,
   deleteTag,
   getSession,
   iterateSessions,
@@ -14,6 +17,7 @@ import {
 import { exportJournal, importJournal } from "./zip";
 import { saveImportedJournal } from "./import";
 import { planJournalParts } from "./parts";
+import { JOURNAL_DB_NAME } from "~/lib/storageKeys";
 
 function sample(timeMs: number): PitchSample {
   return {
@@ -58,6 +62,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("journal storage", () => {
@@ -246,3 +251,223 @@ describe("journal export in Parts", () => {
     expect((await listTags()).map((t) => t.label)).toEqual(["Warmup"]);
   });
 });
+
+/** Writes a version-1 Journal, as the app stored it before the metadata index. */
+async function seedVersion1(sessions: SavedSession[]) {
+  const records = await Promise.all(
+    sessions.map(async ({ audioBlob, ...rest }) => ({
+      ...rest,
+      audioData: await audioBlob.arrayBuffer(),
+    })),
+  );
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(JOURNAL_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      for (const name of ["sessions", "tags"]) {
+        request.result
+          .createObjectStore(name, { keyPath: "id" })
+          .createIndex("createdAt", "createdAt", { unique: false });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("sessions", "readwrite");
+    for (const record of records) tx.objectStore("sessions").put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  return db;
+}
+
+describe("journal storage version 2", () => {
+  it("upgrades a version-1 Journal without moving any Recording or Pitch trace", async () => {
+    const a = makeSession("a", 1000);
+    (await seedVersion1([a])).close();
+
+    expect((await listSessionSummaries()).map((s) => s.id)).toEqual(["a"]);
+    const session = await getSession("a");
+    expect(session?.samples).toEqual(a.samples);
+    expect(new Uint8Array(await session!.audioBlob.arrayBuffer())).toEqual(
+      new Uint8Array(await a.audioBlob.arrayBuffer()),
+    );
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open(JOURNAL_DB_NAME);
+      request.onsuccess = () => resolve(request.result);
+    });
+    expect(db.version).toBe(2);
+    expect([...db.objectStoreNames].sort()).toEqual([
+      "sessionMeta",
+      "sessions",
+      "tags",
+    ]);
+    db.close();
+  });
+
+  it("lists only from the index once every Session is in it", async () => {
+    await putSession(makeSession("a", 1000));
+    await putSession(makeSession("bb", 2000));
+
+    const reads = spyOnSessionRecordReads();
+    const summaries = await listSessionSummaries();
+
+    expect(summaries.map((s) => [s.id, s.audioSizeBytes])).toEqual([
+      ["bb", 20],
+      ["a", 10],
+    ]);
+    expect(reads()).toEqual([]);
+  });
+});
+
+describe("journal storage upgrade blocked by another tab", () => {
+  it("fails with a blocked error instead of hanging, and opens once the tab closes", async () => {
+    const otherTab = await seedVersion1([makeSession("a", 1000)]);
+
+    await expect(listSessionSummaries()).rejects.toBeInstanceOf(
+      JournalUpgradeBlockedError,
+    );
+
+    otherTab.close();
+    expect((await listSessionSummaries()).map((s) => s.id)).toEqual(["a"]);
+  });
+});
+
+describe("journal metadata index fills before listing", () => {
+  it("lists a version-1 Journal reading each Session once, never all at once", async () => {
+    (
+      await seedVersion1([
+        makeSession("a", 1000),
+        makeSession("bb", 2000),
+        makeSession("ccc", 3000),
+      ])
+    ).close();
+
+    const reads = spyOnSessionRecordReads();
+    const summaries = await listSessionSummaries();
+
+    expect(summaries.map((s) => [s.id, s.audioSizeBytes])).toEqual([
+      ["ccc", 30],
+      ["bb", 20],
+      ["a", 10],
+    ]);
+    expect(reads()).toEqual(["get", "get", "get"]);
+  });
+
+  it("resumes after a killed load, reading only the Sessions not yet indexed", async () => {
+    (
+      await seedVersion1([
+        makeSession("a", 1000),
+        makeSession("bb", 2000),
+        makeSession("ccc", 3000),
+      ])
+    ).close();
+    // The page dies while indexing the second Session.
+    const realGet = IDBObjectStore.prototype.get;
+    let gets = 0;
+    vi.spyOn(IDBObjectStore.prototype, "get").mockImplementation(function (
+      this: IDBObjectStore,
+      key,
+    ) {
+      if (++gets === 2) throw new Error("killed");
+      return realGet.call(this, key);
+    });
+    await expect(listSessionSummaries()).rejects.toThrow("killed");
+    vi.restoreAllMocks();
+
+    const reads = spyOnSessionRecordReads();
+    expect((await listSessionSummaries()).map((s) => s.id)).toEqual([
+      "ccc",
+      "bb",
+      "a",
+    ]);
+    expect(reads()).toEqual(["get", "get"]);
+  });
+
+  it("drops an indexed id whose Session is gone, even when the counts match", async () => {
+    await putSession(makeSession("a", 1000));
+    await putSession(makeSession("gone", 2000));
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open(JOURNAL_DB_NAME);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const { audioBlob, ...rest } = makeSession("new", 3000);
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("sessions", "readwrite");
+      tx.objectStore("sessions").delete("gone");
+      tx.objectStore("sessions").put({
+        ...rest,
+        audioData: new ArrayBuffer(audioBlob.size),
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+
+    expect((await listSessionSummaries()).map((s) => s.id)).toEqual([
+      "new",
+      "a",
+    ]);
+  });
+});
+
+describe("journal metadata index stays paired with Sessions", () => {
+  async function listFromIndex() {
+    const reads = spyOnSessionRecordReads();
+    const summaries = await listSessionSummaries();
+    expect(reads()).toEqual([]);
+    vi.restoreAllMocks();
+    return summaries;
+  }
+
+  it("on rename and retag", async () => {
+    await putSession(makeSession("a", 1000));
+    await updateSessionMetadata("a", { name: "Renamed", tagIds: ["t2"] });
+
+    expect(await listFromIndex()).toMatchObject([
+      { id: "a", name: "Renamed", tagIds: ["t2"] },
+    ]);
+  });
+
+  it("on deleting a Tag", async () => {
+    await putSession({ ...makeSession("a", 1000), tagIds: ["t1", "t2"] });
+    await deleteTag("t1");
+
+    expect((await listFromIndex()).map((s) => s.tagIds)).toEqual([["t2"]]);
+  });
+
+  it("on delete and clear", async () => {
+    await putSession(makeSession("a", 1000));
+    await putSession(makeSession("b", 2000));
+
+    await deleteSession("a");
+    expect((await listFromIndex()).map((s) => s.id)).toEqual(["b"]);
+
+    await clearSessions();
+    expect(await listFromIndex()).toEqual([]);
+    expect(await getSession("b")).toBeNull();
+  });
+
+  it("on import", async () => {
+    await saveImportedJournal({
+      sessions: [makeSession("a", 1000), makeSession("bb", 2000)],
+      tags: [],
+    });
+
+    expect((await listFromIndex()).map((s) => s.id)).toEqual(["bb", "a"]);
+  });
+});
+
+/** Methods (get, getAll, openCursor) that read records from the sessions store, one entry per call. */
+function spyOnSessionRecordReads() {
+  const methods = ["get", "getAll", "openCursor"] as const;
+  const spies = methods.map((method) =>
+    vi.spyOn(IDBObjectStore.prototype, method),
+  );
+  return () =>
+    spies.flatMap((spy, i) =>
+      (spy.mock.contexts as IDBObjectStore[])
+        .filter((store) => store.name === "sessions")
+        .map(() => methods[i]),
+    );
+}

@@ -1,9 +1,12 @@
 import type { JournalTag, SavedSession, SessionSummary } from "../types";
 import { JOURNAL_DB_NAME } from "~/lib/storageKeys";
 
-const DB_VERSION = 1;
+// Version 2 only adds SESSION_META_STORE. Not reversible: older app versions cannot open it.
+const DB_VERSION = 2;
 const SESSIONS_STORE = "sessions";
 const TAGS_STORE = "tags";
+/** Derived SessionSummary per Session, so the Journal list never reads Recordings. */
+const SESSION_META_STORE = "sessionMeta";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -18,36 +21,102 @@ function openDb(): Promise<IDBDatabase> {
         const store = db.createObjectStore(TAGS_STORE, { keyPath: "id" });
         store.createIndex("createdAt", "createdAt", { unique: false });
       }
+      if (!db.objectStoreNames.contains(SESSION_META_STORE)) {
+        db.createObjectStore(SESSION_META_STORE, { keyPath: "id" });
+      }
     };
-    request.onsuccess = () => resolve(request.result);
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(new JournalUpgradeBlockedError());
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      // Let another tab upgrade instead of blocking it.
+      db.onversionchange = () => db.close();
+      // The caller already gave up; the upgrade itself still completed.
+      if (blocked) db.close();
+      else resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
+}
+
+/** Another tab still has the Journal open with an older storage version. */
+export class JournalUpgradeBlockedError extends Error {
+  constructor() {
+    super("Journal storage upgrade is blocked by another open tab.");
+    this.name = "JournalUpgradeBlockedError";
+  }
 }
 
 function isBrowser() {
   return typeof window !== "undefined" && typeof indexedDB !== "undefined";
 }
 
-/** Reads Sessions one record at a time and keeps only their summaries. */
+/**
+ * Lists Session summaries newest first, from the index only. First indexes Sessions it
+ * lacks (saved before version 2) one record per transaction, so a load killed midway
+ * keeps its progress and the next launch resumes where it stopped.
+ */
 export async function listSessionSummaries(): Promise<SessionSummary[]> {
   if (!isBrowser()) return [];
+  const [sessionIds, indexedIds] = await Promise.all([
+    listKeys(SESSIONS_STORE),
+    listKeys(SESSION_META_STORE),
+  ]);
+  // Compare key sets, not counts: an orphaned index entry can hide a missing one.
+  const sessions = new Set(sessionIds);
+  const indexed = new Set(indexedIds);
+  for (const id of [...sessionIds, ...indexedIds]) {
+    if (sessions.has(id) !== indexed.has(id)) await indexSession(id);
+  }
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(SESSIONS_STORE, "readonly");
-    const request = tx.objectStore(SESSIONS_STORE).openCursor();
-    const items: SessionSummary[] = [];
+    const tx = db.transaction(SESSION_META_STORE, "readonly");
+    const request = tx.objectStore(SESSION_META_STORE).getAll();
     request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) {
-        items.sort((a, b) => b.createdAt - a.createdAt);
-        resolve(items);
-        return;
-      }
-      items.push(summarizeRecord(cursor.value as DbSession | SavedSession));
-      cursor.continue();
+      const items = request.result as SessionSummary[];
+      resolve(items.sort((a, b) => b.createdAt - a.createdAt));
     };
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
+  });
+}
+
+async function listKeys(storeName: string): Promise<string[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readonly");
+    const request = tx.objectStore(storeName).getAllKeys();
+    request.onsuccess = () => resolve(request.result as string[]);
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
+/** Makes the index entry for one Session match its record: written, or removed if the Session is gone. */
+async function indexSession(id: string): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(
+      [SESSIONS_STORE, SESSION_META_STORE],
+      "readwrite",
+    );
+    // Read inside the write transaction, so a concurrent delete or rename cannot be undone.
+    const request = tx.objectStore(SESSIONS_STORE).get(id);
+    request.onsuccess = () => {
+      const raw = request.result as DbSession | SavedSession | undefined;
+      const meta = tx.objectStore(SESSION_META_STORE);
+      if (raw) meta.put(summarizeRecord(raw));
+      else meta.delete(id);
+    };
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -105,8 +174,12 @@ export async function putSession(session: SavedSession): Promise<void> {
   const db = await openDb();
   const dbSession = await sessionToDb(session);
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(SESSIONS_STORE, "readwrite");
+    const tx = db.transaction(
+      [SESSIONS_STORE, SESSION_META_STORE],
+      "readwrite",
+    );
     tx.objectStore(SESSIONS_STORE).put(dbSession);
+    tx.objectStore(SESSION_META_STORE).put(summarizeRecord(dbSession));
     tx.oncomplete = () => {
       db.close();
       resolve();
@@ -124,7 +197,10 @@ export async function updateSessionMetadata(
   if (!isBrowser()) throw new Error("Journal storage is not available.");
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(SESSIONS_STORE, "readwrite");
+    const tx = db.transaction(
+      [SESSIONS_STORE, SESSION_META_STORE],
+      "readwrite",
+    );
     const store = tx.objectStore(SESSIONS_STORE);
     let updated: DbSession | SavedSession | null = null;
     const request = store.get(id);
@@ -136,6 +212,7 @@ export async function updateSessionMetadata(
       }
       updated = { ...raw, ...patch };
       store.put(updated);
+      tx.objectStore(SESSION_META_STORE).put(summarizeRecord(updated));
     };
     tx.oncomplete = () => {
       db.close();
@@ -153,8 +230,12 @@ export async function deleteSession(id: string): Promise<void> {
   if (!isBrowser()) return;
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(SESSIONS_STORE, "readwrite");
+    const tx = db.transaction(
+      [SESSIONS_STORE, SESSION_META_STORE],
+      "readwrite",
+    );
     tx.objectStore(SESSIONS_STORE).delete(id);
+    tx.objectStore(SESSION_META_STORE).delete(id);
     tx.oncomplete = () => {
       db.close();
       resolve();
@@ -168,8 +249,12 @@ export async function clearSessions(): Promise<void> {
   if (!isBrowser()) return;
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(SESSIONS_STORE, "readwrite");
+    const tx = db.transaction(
+      [SESSIONS_STORE, SESSION_META_STORE],
+      "readwrite",
+    );
     tx.objectStore(SESSIONS_STORE).clear();
+    tx.objectStore(SESSION_META_STORE).clear();
     tx.oncomplete = () => {
       db.close();
       resolve();
@@ -184,10 +269,13 @@ export async function bulkPut(sessions: SavedSession[]): Promise<void> {
   const db = await openDb();
   const dbSessions = await Promise.all(sessions.map(sessionToDb));
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(SESSIONS_STORE, "readwrite");
-    const store = tx.objectStore(SESSIONS_STORE);
+    const tx = db.transaction(
+      [SESSIONS_STORE, SESSION_META_STORE],
+      "readwrite",
+    );
     for (const session of dbSessions) {
-      store.put(session);
+      tx.objectStore(SESSIONS_STORE).put(session);
+      tx.objectStore(SESSION_META_STORE).put(summarizeRecord(session));
     }
     tx.oncomplete = () => {
       db.close();
@@ -251,7 +339,10 @@ export async function deleteTag(id: string): Promise<void> {
   if (!isBrowser()) return;
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction([TAGS_STORE, SESSIONS_STORE], "readwrite");
+    const tx = db.transaction(
+      [TAGS_STORE, SESSIONS_STORE, SESSION_META_STORE],
+      "readwrite",
+    );
     tx.objectStore(TAGS_STORE).delete(id);
     // Cursor, not getAll(): one record in memory at a time.
     const request = tx.objectStore(SESSIONS_STORE).openCursor();
@@ -260,10 +351,12 @@ export async function deleteTag(id: string): Promise<void> {
       if (!cursor) return;
       const session = normalizeSession(cursor.value as SavedSession);
       if (session.tagIds.includes(id)) {
-        cursor.update({
+        const updated = {
           ...session,
           tagIds: session.tagIds.filter((tagId) => tagId !== id),
-        });
+        };
+        cursor.update(updated);
+        tx.objectStore(SESSION_META_STORE).put(summarizeRecord(updated));
       }
       cursor.continue();
     };

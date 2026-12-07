@@ -34,7 +34,7 @@ import { loadJournal } from "~/journal/load";
 import {
   beginJournalLoad,
   endJournalLoad,
-  requestPersistentStorage,
+  ensurePersistentStorage,
 } from "~/journal/storage";
 import { saveImportedJournal } from "~/journal/import";
 import { planJournalParts, type JournalPart } from "~/journal/parts";
@@ -87,22 +87,26 @@ export function useJournalLibrary({
   const [exportParts, setExportParts] = useState<JournalPart[] | null>(null);
 
   const [journalLoadState, setJournalLoadState] = useState<
-    "loading" | "loaded" | "failed"
+    "loading" | "loaded" | "failed" | "blocked"
   >("loading");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const journalLoaded = journalLoadState === "loaded";
   const [journalLoadInterrupted, setJournalLoadInterrupted] = useState(false);
 
   useEffect(() => {
+    void ensurePersistentStorage();
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     setJournalLoadState("loading");
     if (beginJournalLoad()) setJournalLoadInterrupted(true);
-    void loadJournal().then(({ sessions, tags, loaded }) => {
+    void loadJournal().then(({ sessions, tags, loaded, blocked }) => {
       if (cancelled) return;
       endJournalLoad();
       if (sessions) setJournalSessions(sessions);
       if (tags) setJournalTags(tags);
-      setJournalLoadState(loaded ? "loaded" : "failed");
+      setJournalLoadState(loaded ? "loaded" : blocked ? "blocked" : "failed");
       if (loaded) setJournalLoadInterrupted(false);
     });
     return () => {
@@ -160,7 +164,7 @@ export function useJournalLibrary({
         tagIds,
       };
       await putSession(saved);
-      void requestPersistentStorage();
+      void ensurePersistentStorage({ onSave: true });
       const summary = summarizeSession(saved);
       setJournalSessions((prev) => [summary, ...prev]);
       setSaveDialogSession(summary);
@@ -511,7 +515,9 @@ export function useJournalLibrary({
 
   return {
     journalLoaded,
-    journalLoadFailed: journalLoadState === "failed",
+    journalLoadFailed:
+      journalLoadState === "failed" || journalLoadState === "blocked",
+    journalUpgradeBlocked: journalLoadState === "blocked",
     retryJournalLoad,
     journalLoadInterrupted,
     dismissJournalLoadInterrupted: () => setJournalLoadInterrupted(false),
