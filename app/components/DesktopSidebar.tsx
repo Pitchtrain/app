@@ -78,10 +78,10 @@ type Props = {
     onDeleteSession: (id: string) => void;
     onDownloadSession: (id: string) => void;
     onExportJournal: () => void;
-    onImportJournal: (file: File) => void;
+    onImportJournal?: (file: File) => void;
     canExportJournal?: boolean;
     journalSessionCount: number;
-    onClearAllJournal: () => void;
+    onClearAllJournal?: () => void;
     readingSettings: ReadingSettings;
     onReadingSettingsChange: (settings: ReadingSettings) => void;
     featureToggles: FeatureToggles;

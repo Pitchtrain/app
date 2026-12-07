@@ -27,7 +27,7 @@ type Props = {
   onDelete: (id: string) => void;
   onDownload: (id: string) => void;
   onExport: () => void;
-  onImport: (file: File) => void;
+  onImport?: (file: File) => void;
   canExport?: boolean;
 };
 

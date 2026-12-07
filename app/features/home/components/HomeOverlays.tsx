@@ -39,7 +39,7 @@ type Props = {
   readingFeedback: ReadingFeedbackSettings;
   onReadingFeedbackChange: (settings: ReadingFeedbackSettings) => void;
   journalSessionCount: number;
-  onClearAllJournal: () => void;
+  onClearAllJournal?: () => void;
   practiceDrawerOpen: boolean;
   onPracticeDrawerOpenChange: (open: boolean) => void;
   practiceSets: PracticeSet[];
@@ -62,7 +62,8 @@ type Props = {
   onDeleteSession: (id: string) => void;
   onDownloadSession: (id: string) => void;
   onExportJournal: () => void;
-  onImportJournal: (file: File) => void;
+  /** Missing while the Journal has not loaded. */
+  onImportJournal?: (file: File) => void;
   canExportJournal?: boolean;
   saveDialogSession: SessionSummary | null;
   onSaveDialogClose: () => void;

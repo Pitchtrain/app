@@ -32,6 +32,7 @@ import {
   summarizeSession,
   updateSessionMetadata,
 } from "~/journal/db";
+import { loadJournal } from "~/journal/load";
 import {
   exportJournal,
   extensionForMimeType,
@@ -77,23 +78,29 @@ export function useJournalLibrary({
     null,
   );
 
+  const [journalLoadState, setJournalLoadState] = useState<
+    "loading" | "loaded" | "failed"
+  >("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const journalLoaded = journalLoadState === "loaded";
+
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([listSessionSummaries(), listTags()])
-      .then(([sessions, tags]) => {
-        if (!cancelled) {
-          setJournalSessions(sessions);
-          setJournalTags(tags);
-        }
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error(t("journal.couldNotLoad"));
-      });
+    setJournalLoadState("loading");
+    void loadJournal().then(({ sessions, tags, loaded }) => {
+      if (cancelled) return;
+      if (sessions) setJournalSessions(sessions);
+      if (tags) setJournalTags(tags);
+      setJournalLoadState(loaded ? "loaded" : "failed");
+    });
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [loadAttempt]);
+
+  function retryJournalLoad() {
+    setLoadAttempt((n) => n + 1);
+  }
 
   async function ensureReadingSessionTag() {
     const existing = journalTags.find(
@@ -115,7 +122,7 @@ export function useJournalLibrary({
   }
 
   async function handleSave() {
-    if (!recordingSession) return;
+    if (!recordingSession || !journalLoaded) return;
     const id =
       typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
@@ -295,6 +302,7 @@ export function useJournalLibrary({
   }
 
   async function handleExportJournal() {
+    if (!journalLoaded) return;
     const reading = {
       ...buildReadingArchive(readingSettings),
       libraryFilters: loadLibraryFilters(),
@@ -329,6 +337,7 @@ export function useJournalLibrary({
   }
 
   async function handleImportJournal(file: File) {
+    if (!journalLoaded) return;
     try {
       const imported = await importJournal(file);
       const readingTextCount = Array.isArray(imported.reading?.texts)
@@ -393,6 +402,7 @@ export function useJournalLibrary({
   }
 
   async function handleClearAllSessions() {
+    if (!journalLoaded) return;
     if (
       !window.confirm(
         t("journal.clearAllConfirm", { count: journalSessions.length }),
@@ -412,11 +422,15 @@ export function useJournalLibrary({
   }
 
   const canExportJournal =
-    journalSessions.length > 0 ||
-    buildReadingArchive(readingSettings).texts.length > 0 ||
-    buildPracticeArchive(practiceSettings).length > 0;
+    journalLoaded &&
+    (journalSessions.length > 0 ||
+      buildReadingArchive(readingSettings).texts.length > 0 ||
+      buildPracticeArchive(practiceSettings).length > 0);
 
   return {
+    journalLoaded,
+    journalLoadFailed: journalLoadState === "failed",
+    retryJournalLoad,
     canExportJournal,
     journalSessions,
     journalTags,

@@ -40,7 +40,8 @@ type Props = {
   onDelete: (id: string) => void;
   onDownload: (id: string) => void;
   onExport: () => void;
-  onImport: (file: File) => void;
+  /** Missing while the Journal has not loaded; disables import. */
+  onImport?: (file: File) => void;
   canExport?: boolean;
 };
 
@@ -97,7 +98,7 @@ export function JournalPanel({
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 if (file) {
-                  onImport(file);
+                  onImport?.(file);
                 }
                 event.currentTarget.value = "";
               }}
@@ -109,6 +110,7 @@ export function JournalPanel({
                     size="sm"
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={!onImport}
                     className="h-8 w-full justify-center gap-1.5 rounded-full px-2 text-xs sm:px-3 lg:w-8 lg:px-0"
                     aria-label={t("journal.importJournal")}
                   >

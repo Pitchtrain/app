@@ -20,6 +20,7 @@ import {
 import { pageMeta } from "~/lib/seo";
 import { type ChartMode } from "~/components/PitchTimelineChart";
 import { TopBar } from "~/components/TopBar";
+import { JournalLoadErrorBanner } from "~/components/JournalLoadErrorBanner";
 import { type DesktopPanel, DesktopSidebar } from "~/components/DesktopSidebar";
 import { useRangeSettingsState } from "~/features/home/hooks/useRangeSettingsState";
 import { usePracticeState } from "~/features/home/hooks/usePracticeState";
@@ -260,6 +261,9 @@ export default function Home() {
               onAutoAdvanceToggle={practice.setAutoAdvanceEnabled}
             />
           )}
+          {featureToggles.journal && journal.journalLoadFailed ? (
+            <JournalLoadErrorBanner onRetry={journal.retryJournalLoad} />
+          ) : null}
           <SessionTransport
             mode={recording.mode}
             recordingSession={recording.recordingSession}
@@ -269,7 +273,11 @@ export default function Home() {
             durationMs={recording.durationMs}
             elapsedMs={recording.elapsedMs}
             isReadingMode={isReadingMode}
-            canSave={featureToggles.journal && activeSessionId == null}
+            canSave={
+              featureToggles.journal &&
+              activeSessionId == null &&
+              journal.journalLoaded
+            }
             isUnsaved={activeSessionId == null}
             onTogglePlay={recording.togglePlay}
             onSeek={recording.seek}
@@ -333,10 +341,18 @@ export default function Home() {
           onDeleteSession={(id) => void journal.handleDeleteSession(id)}
           onDownloadSession={(id) => void journal.handleDownloadSessionById(id)}
           onExportJournal={() => void journal.handleExportJournal()}
-          onImportJournal={(file) => void journal.handleImportJournal(file)}
+          onImportJournal={
+            journal.journalLoaded
+              ? (file) => void journal.handleImportJournal(file)
+              : undefined
+          }
           canExportJournal={journal.canExportJournal}
           journalSessionCount={journal.journalSessions.length}
-          onClearAllJournal={() => void journal.handleClearAllSessions()}
+          onClearAllJournal={
+            journal.journalLoaded
+              ? () => void journal.handleClearAllSessions()
+              : undefined
+          }
           readingSettings={reading.readingSettings}
           onReadingSettingsChange={handleDesktopReadingSettingsChange}
           featureToggles={featureToggles}
@@ -371,7 +387,11 @@ export default function Home() {
           reading.setReadingSettings((prev) => ({ ...prev, feedback }))
         }
         journalSessionCount={journal.journalSessions.length}
-        onClearAllJournal={() => void journal.handleClearAllSessions()}
+        onClearAllJournal={
+          journal.journalLoaded
+            ? () => void journal.handleClearAllSessions()
+            : undefined
+        }
         practiceDrawerOpen={
           featureToggles.prompts && practice.practiceDrawerOpen
         }
@@ -402,7 +422,11 @@ export default function Home() {
         onDeleteSession={(id) => void journal.handleDeleteSession(id)}
         onDownloadSession={(id) => void journal.handleDownloadSessionById(id)}
         onExportJournal={() => void journal.handleExportJournal()}
-        onImportJournal={(file) => void journal.handleImportJournal(file)}
+        onImportJournal={
+          journal.journalLoaded
+            ? (file) => void journal.handleImportJournal(file)
+            : undefined
+        }
         canExportJournal={journal.canExportJournal}
         saveDialogSession={journal.saveDialogSession}
         onSaveDialogClose={() => journal.setSaveDialogSession(null)}
