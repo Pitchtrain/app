@@ -31,6 +31,7 @@ import {
   updateSessionMetadata,
 } from "~/journal/db";
 import { loadJournal } from "~/journal/load";
+import { requestPersistentStorage } from "~/journal/storage";
 import { saveImportedJournal } from "~/journal/import";
 import { planJournalParts, type JournalPart } from "~/journal/parts";
 import {
@@ -148,6 +149,7 @@ export function useJournalLibrary({
         tagIds,
       };
       await putSession(saved);
+      void requestPersistentStorage();
       const summary = summarizeSession(saved);
       setJournalSessions((prev) => [summary, ...prev]);
       setSaveDialogSession(summary);
