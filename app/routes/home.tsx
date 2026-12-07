@@ -21,12 +21,14 @@ import { pageMeta } from "~/lib/seo";
 import { type ChartMode } from "~/components/PitchTimelineChart";
 import { TopBar } from "~/components/TopBar";
 import { JournalLoadErrorBanner } from "~/components/JournalLoadErrorBanner";
+import { JournalStorageWarningBanner } from "~/components/JournalStorageWarningBanner";
 import { type DesktopPanel, DesktopSidebar } from "~/components/DesktopSidebar";
 import { useRangeSettingsState } from "~/features/home/hooks/useRangeSettingsState";
 import { usePracticeState } from "~/features/home/hooks/usePracticeState";
 import { useReadingState } from "~/features/home/hooks/useReadingState";
 import { usePitchRecording } from "~/features/home/hooks/usePitchRecording";
 import { useJournalLibrary } from "~/features/home/hooks/useJournalLibrary";
+import { useStorageWarning } from "~/features/home/hooks/useStorageWarning";
 import { journalSizeBytes } from "~/journal/size";
 import { useFeatureToggles } from "~/features/home/hooks/useFeatureToggles";
 import { usePitchDisplayModel } from "~/features/home/hooks/usePitchDisplayModel";
@@ -151,6 +153,10 @@ export default function Home() {
     active: isReadingMode || isSentenceFeedbackActive,
   });
   const totalStorageBytes = journalSizeBytes(journal.journalSessions);
+  const storageWarning = useStorageWarning(
+    totalStorageBytes,
+    featureToggles.journal && journal.journalLoaded,
+  );
 
   // A feature switched off while in use falls back to Detail mode / Setup.
   const { setPracticeView } = reading;
@@ -261,6 +267,15 @@ export default function Home() {
           )}
           {featureToggles.journal && journal.journalLoadFailed ? (
             <JournalLoadErrorBanner onRetry={journal.retryJournalLoad} />
+          ) : null}
+          {storageWarning.warning ? (
+            <JournalStorageWarningBanner
+              warning={storageWarning.warning}
+              journalBytes={totalStorageBytes}
+              canExport={journal.canExportJournal}
+              onExport={() => void journal.handleExportJournal()}
+              onDismiss={storageWarning.dismiss}
+            />
           ) : null}
           <SessionTransport
             mode={recording.mode}

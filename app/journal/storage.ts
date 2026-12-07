@@ -28,3 +28,82 @@ export async function requestPersistentStorage(
     // Not granting persistence is fine; the Journal still works.
   }
 }
+
+const MB = 1024 * 1024;
+
+/** Above this Journal size, suggest a backup (iOS pages die at roughly 1.5–3 GB). */
+export const SOFT_WARNING_BYTES = 300 * MB;
+/** A dismissed soft warning returns once the Journal has grown by this much. */
+export const SOFT_WARNING_REGROWTH_BYTES = 100 * MB;
+/** Above this share of the browser's quota, warn that storage is nearly full. */
+export const HARD_WARNING_QUOTA_RATIO = 0.8;
+
+export type StorageWarning = "soft" | "hard";
+
+export type StorageUsage = { usage: number; quota: number };
+
+export function getStorageWarning({
+  journalBytes,
+  estimate,
+  dismissedAtBytes = null,
+}: {
+  journalBytes: number;
+  estimate: StorageUsage | null;
+  dismissedAtBytes?: number | null;
+}): StorageWarning | null {
+  if (estimate && estimate.usage > estimate.quota * HARD_WARNING_QUOTA_RATIO) {
+    return "hard";
+  }
+  if (journalBytes <= SOFT_WARNING_BYTES) return null;
+  if (
+    dismissedAtBytes != null &&
+    journalBytes < dismissedAtBytes + SOFT_WARNING_REGROWTH_BYTES
+  ) {
+    return null;
+  }
+  return "soft";
+}
+
+/** The browser's usage and quota, or null where it cannot tell (before iOS 17). */
+export async function readStorageEstimate(
+  storage: Partial<StorageManager> | undefined = browserStorage(),
+): Promise<StorageUsage | null> {
+  if (typeof storage?.estimate !== "function") return null;
+  try {
+    const { usage, quota } = await storage.estimate();
+    if (typeof usage !== "number" || typeof quota !== "number" || quota <= 0) {
+      return null;
+    }
+    return { usage, quota };
+  } catch {
+    return null;
+  }
+}
+
+/** Journal size at which the soft warning was last dismissed. */
+export function loadWarningDismissedAt(
+  flags: FlagStore | undefined = browserFlags(),
+): number | null {
+  try {
+    const value = Number(
+      flags?.getItem(STORAGE_KEYS.storageWarningDismissedAt) ?? NaN,
+    );
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveWarningDismissedAt(
+  journalBytes: number,
+  flags: FlagStore | undefined = browserFlags(),
+) {
+  try {
+    flags?.setItem(
+      STORAGE_KEYS.storageWarningDismissedAt,
+      String(journalBytes),
+    );
+  } catch {
+    // Without storage the warning just returns next visit.
+  }
+}
