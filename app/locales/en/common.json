@@ -6,6 +6,16 @@
     "updateReload": "Reload",
     "ogImageAlt": "{{appName}} logo"
   },
+  "jit": {
+    "title": "Your browser is slowing {{appName}} down",
+    "body": "{{appName}} detects your pitch live. For that, the browser needs JIT compilation, which speeds up JavaScript. It seems to be turned off here, often by a security setting of the browser or device. Allow it for this website to use {{appName}}.",
+    "searchIntro": "Where to find the setting depends on your browser and device. Search the web for the name of your browser or device plus, for example:",
+    "search1": "“allow JIT for a website”",
+    "search2": "“turn on JavaScript optimization”",
+    "search3": "“high security mode exception for website”",
+    "afterwards": "This setting is a protection feature. If you can, allow only this website instead of turning the protection off completely. Then check again.",
+    "recheck": "Check again"
+  },
   "common": {
     "next": "Next",
     "back": "Back",

@@ -19,6 +19,7 @@ import {
 } from "~/lib/locale";
 import { pageMeta } from "~/lib/seo";
 import { type ChartMode } from "~/components/PitchTimelineChart";
+import { JitGate } from "~/components/JitGate";
 import { TopBar } from "~/components/TopBar";
 import {
   JournalLoadErrorBanner,
@@ -93,7 +94,15 @@ export function HydrateFallback() {
   );
 }
 
-export default function Home() {
+export default function HomeRoute() {
+  return (
+    <JitGate>
+      <Home />
+    </JitGate>
+  );
+}
+
+function Home() {
   const { t } = useTranslation();
   const [desktopPanel, setDesktopPanel] = useState<DesktopPanel>("range");
   const [settingsOpen, setSettingsOpen] = useState(false);
