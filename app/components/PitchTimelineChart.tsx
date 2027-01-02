@@ -323,6 +323,15 @@ export function PitchTimelineChart({
           />
         ) : null}
 
+        <rect
+          x={padding.left}
+          y={padding.top}
+          width={chartWidth}
+          height={chartHeight}
+          rx="12"
+          fill="none"
+          stroke="#cdd7de"
+        />
       </svg>
     </div>
   );
