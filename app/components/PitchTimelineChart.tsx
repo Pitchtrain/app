@@ -256,13 +256,15 @@ export function PitchTimelineChart({
 
         {xTicks.map((tick, index) => (
           <g key={tick}>
-            <line
-              x1={toX(tick)}
-              x2={toX(tick)}
-              y1={padding.top}
-              y2={padding.top + chartHeight}
-              stroke="#edf2f6"
-            />
+            {index === 0 || index === xTicks.length - 1 ? null : (
+              <line
+                x1={toX(tick)}
+                x2={toX(tick)}
+                y1={padding.top}
+                y2={padding.top + chartHeight}
+                stroke="#edf2f6"
+              />
+            )}
             {!isReadingVariant ? (
               <text
                 x={toX(tick)}
