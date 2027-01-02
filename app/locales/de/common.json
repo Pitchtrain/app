@@ -6,6 +6,16 @@
     "updateReload": "Neu laden",
     "ogImageAlt": "{{appName}}-Logo"
   },
+  "jit": {
+    "title": "Dein Browser bremst {{appName}} aus",
+    "body": "{{appName}} erkennt deine Tonhöhe live. Dafür braucht der Browser die JIT-Kompilierung, die JavaScript beschleunigt. Sie scheint hier ausgeschaltet zu sein, oft durch eine Sicherheitseinstellung des Browsers oder Geräts. Erlaube sie für diese Website, um {{appName}} zu nutzen.",
+    "searchIntro": "Wo die Einstellung liegt, hängt von Browser und Gerät ab. Suche im Internet zum Beispiel nach dem Namen deines Browsers oder Geräts und:",
+    "search1": "„JIT für eine Website erlauben“",
+    "search2": "„JavaScript-Optimierung einschalten“",
+    "search3": "„erhöhter Sicherheitsmodus Ausnahme für Website“",
+    "afterwards": "Diese Einstellung ist eine Schutzfunktion. Erlaube möglichst nur diese Website, statt den Schutz ganz auszuschalten. Prüfe danach erneut.",
+    "recheck": "Erneut prüfen"
+  },
   "common": {
     "next": "Weiter",
     "back": "Zurück",
@@ -89,8 +99,8 @@
       }
     },
     "range": {
-      "title": "🎯 Startbereich wählen",
-      "intro": "Dies sind Frequenzbereiche, die im Stimmtraining üblich sind, keine Aussage über Identität. Wähle, worauf du üben möchtest. Du kannst es jederzeit ändern.",
+      "title": "🎯 Zielbereich wählen",
+      "intro": "Der Zielbereich ist die Tonhöhe, auf die du hinarbeitest. Er wird im Diagramm farbig markiert, und das Live-Feedback zeigt dir, wenn du darüber oder darunter liegst. Die Vorschläge sind im Stimmtraining üblich und sagen nichts über deine Identität aus. Du kannst den Bereich jederzeit ändern.",
       "minHz": "Min Hz",
       "maxHz": "Max Hz",
       "feedbackGoal": "Feedback-Ziel",

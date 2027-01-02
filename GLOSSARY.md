@@ -12,6 +12,12 @@ _Avoid_: Standard view, practice mode
 The screen for reading longer texts teleprompter-style while pitch is tracked.
 _Avoid_: Teleprompter mode
 
+## Pitch targets
+
+**Target range**:
+The band of pitch in Hz that the user practices toward; a built-in one or their own. German UI: "Zielbereich".
+_Avoid_: Start range, Startbereich
+
 ## Practice content
 
 **Prompt**:

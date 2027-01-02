@@ -46,7 +46,7 @@ export function Layout({children}: { children: React.ReactNode }) {
                 content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
             />
             <meta name="application-name" content={APP_NAME}/>
-            <meta name="theme-color" content="#102033"/>
+            <meta name="theme-color" content="#f9fcfd"/>
             <meta name="apple-mobile-web-app-capable" content="yes"/>
             <meta name="apple-mobile-web-app-title" content={APP_NAME}/>
             <meta

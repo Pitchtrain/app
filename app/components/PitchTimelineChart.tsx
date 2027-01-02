@@ -206,7 +206,6 @@ export function PitchTimelineChart({
                 y={rangeTop}
                 width={chartWidth}
                 height={Math.max(0, rangeBottom - rangeTop)}
-                rx="14"
                 fill={palette.fill}
               />
               <line
@@ -231,15 +230,17 @@ export function PitchTimelineChart({
 
         {yTicks.map((tick, index) => (
           <g key={tick}>
-            <line
-              x1={padding.left}
-              x2={padding.left + chartWidth}
-              y1={toY(tick)}
-              y2={toY(tick)}
-              stroke="#c7d5dd"
-              strokeWidth={Math.abs(tick % 100) < 0.001 ? "1.5" : "1"}
-              strokeDasharray={Math.abs(tick % 100) < 0.001 ? "none" : "4 6"}
-            />
+            {index === 0 || index === yTicks.length - 1 ? null : (
+              <line
+                x1={padding.left}
+                x2={padding.left + chartWidth}
+                y1={toY(tick)}
+                y2={toY(tick)}
+                stroke="#c7d5dd"
+                strokeWidth={Math.abs(tick % 100) < 0.001 ? "1.5" : "1"}
+                strokeDasharray={Math.abs(tick % 100) < 0.001 ? "none" : "4 6"}
+              />
+            )}
             {isReadingVariant && (index === 0 || index === yTicks.length - 1) ? null : (
               <text
                 x={padding.left + 8}
@@ -255,13 +256,15 @@ export function PitchTimelineChart({
 
         {xTicks.map((tick, index) => (
           <g key={tick}>
-            <line
-              x1={toX(tick)}
-              x2={toX(tick)}
-              y1={padding.top}
-              y2={padding.top + chartHeight}
-              stroke="#edf2f6"
-            />
+            {index === 0 || index === xTicks.length - 1 ? null : (
+              <line
+                x1={toX(tick)}
+                x2={toX(tick)}
+                y1={padding.top}
+                y2={padding.top + chartHeight}
+                stroke="#edf2f6"
+              />
+            )}
             {!isReadingVariant ? (
               <text
                 x={toX(tick)}
