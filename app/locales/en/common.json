@@ -89,8 +89,8 @@
       }
     },
     "range": {
-      "title": "🎯 Pick a starting range",
-      "intro": "These are target frequency ranges commonly used in voice training, not statements about identity. Pick whatever you'd like to practice toward. You can change it any time.",
+      "title": "🎯 Pick a target range",
+      "intro": "The target range is the pitch you are working toward. It is highlighted in color in the chart, and the live feedback shows you when you are above or below it. The suggestions are common in voice training and say nothing about your identity. You can change the range any time.",
       "minHz": "Min Hz",
       "maxHz": "Max Hz",
       "feedbackGoal": "Feedback goal",

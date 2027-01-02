@@ -89,8 +89,8 @@
       }
     },
     "range": {
-      "title": "🎯 Startbereich wählen",
-      "intro": "Dies sind Frequenzbereiche, die im Stimmtraining üblich sind, keine Aussage über Identität. Wähle, worauf du üben möchtest. Du kannst es jederzeit ändern.",
+      "title": "🎯 Zielbereich wählen",
+      "intro": "Der Zielbereich ist die Tonhöhe, auf die du hinarbeitest. Er wird im Diagramm farbig markiert, und das Live-Feedback zeigt dir, wenn du darüber oder darunter liegst. Die Vorschläge sind im Stimmtraining üblich und sagen nichts über deine Identität aus. Du kannst den Bereich jederzeit ändern.",
       "minHz": "Min Hz",
       "maxHz": "Max Hz",
       "feedbackGoal": "Feedback-Ziel",
